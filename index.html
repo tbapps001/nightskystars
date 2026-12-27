@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>밤하늘 별자리</title>
+<meta name="description" content="스마트폰을 하늘로 향하면 별자리를 보여 주는 한국어 밤하늘 지도">
+<meta name="theme-color" content="#04070d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gothic+A1:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#04070d;--panel:#0b1a22f2;--ink:#eef3ee;--dim:#9db3b2;--line:#24404a;--jade:#a9d8c4;--red:#ff8468;--serif:'Gowun Batang',AppleMyungjo,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.6 'Gothic A1','Apple SD Gothic Neo','Noto Sans KR',sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px}
+:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+h2{font:700 27px/1.25 var(--serif);margin:0;word-break:keep-all}
+h3{font:700 18px/1.4 var(--serif);margin:22px 0 6px}
+p{margin:0 0 10px;word-break:keep-all}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#lab{pointer-events:none}
+#gl{cursor:grab}
+#top{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+#where{text-align:left;padding:4px 8px;line-height:1.3;text-shadow:0 0 8px #000}
+#where b{display:block;font:700 20px/1.3 var(--serif)}
+#where span{font-size:14px;color:var(--dim)}
+.row{display:flex;gap:6px}
+.ic{width:46px;height:46px;border-radius:50%;background:#0b1a22c8;display:grid;place-items:center}
+.ic svg,.go svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#zoom{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:8px}
+#bot{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:10px;pointer-events:none;padding:0 16px}
+#read{font-size:14px;color:var(--dim);text-align:center;text-shadow:0 0 8px #000,0 0 3px #000}
+#read b{display:block;font:700 19px/1.4 var(--serif);color:var(--ink)}
+.go{pointer-events:auto;display:flex;align-items:center;gap:9px;padding:0 24px;min-height:54px;border-radius:27px;background:var(--jade);color:#06201c;font-weight:700;font-size:17px}
+.go.on{background:#0b1a22e0;color:var(--ink);min-height:46px;font-size:15px}
+#toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:min(88vw,430px);background:var(--panel);padding:11px 16px;border-radius:12px;font-size:15px;line-height:1.5;text-align:center;word-break:keep-all;pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:var(--bg);font:700 26px var(--serif);gap:8px}
+#load small{font:15px 'Gothic A1',sans-serif;color:var(--dim)}
+#red{position:fixed;inset:0;background:#ff2a10;mix-blend-mode:multiply;pointer-events:none;z-index:9}
+</style>
+<canvas id="gl"></canvas><canvas id="lab" aria-hidden="true"></canvas>
+<header id="top">
+ <button id="where" aria-label="위치와 시간 바꾸기"><b id="wName">서울</b><span id="wTime"></span></button>
+ <div class="row">
+  <button class="ic" id="bFull" aria-label="전체 화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button class="ic" id="bRot" aria-label="가로세로 바꾸기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="9" height="15" rx="1.8"/><path d="M15 12h4.200a1.800 1.800 0 0 1 1.800 1.800v5.400a1.800 1.800 0 0 1-1.800 1.800H10"/><path d="M15.500 4.500a5 5 0 0 1 4 4M19.700 5.500v3h-3"/></svg></button>
+ </div>
+</header>
+<div id="zoom"><button class="ic" id="zi" aria-label="확대"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="ic" id="zo" aria-label="축소"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div>
+<div id="bot"><div id="read" aria-live="off"></div>
+ <button class="go" id="go"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.4" transform="rotate(18 12 12)"/><path d="M2.5 9.5C2.5 6 4 4 6 3M21.5 14.5c0 3.500-1.500 5.500-3.500 6.500"/></svg><span>폰을 하늘로 향해 보기</span></button><button id="bQuiz">찾기 문제 풀기</button></div>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:62%;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-radius:22px 22px 0 0;padding:20px 20px max(24px,env(safe-area-inset-bottom));z-index:5;touch-action:pan-y}
+@media(min-width:760px){.sheet{left:16px;right:auto;bottom:16px;width:390px;max-height:calc(100% - 110px);border-radius:22px}}
+.x{position:sticky;float:right;top:0;margin:-8px -8px 0 8px;width:44px;height:44px;border-radius:50%;background:#16303a;font-size:22px;line-height:1;z-index:2}
+.sub{color:var(--dim);font-size:15px;margin:2px 0 14px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;margin:14px 0 6px}
+.big div{border-top:1px solid var(--line);padding:9px 0 8px}
+.big span{display:block;font-size:14px;color:var(--dim)}
+.big b{font:700 21px/1.3 var(--serif);display:block;word-break:keep-all}
+.big small{font-size:14px;color:var(--dim);line-height:1.4;display:block;word-break:keep-all}
+.note{color:var(--jade)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.acts button,.chips button{padding:0 16px;border-radius:22px;border:1px solid var(--line);background:#12282f;font-size:15px}
+.acts .pri{background:var(--jade);border-color:var(--jade);color:#06201c;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips button[aria-pressed=true]{background:var(--jade);color:#06201c;border-color:var(--jade)}
+.li{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;text-align:left;border-top:1px solid var(--line);padding:8px 0;min-height:50px}
+.li b{font:700 17px/1.35 var(--serif);display:block}
+.li small{font-size:14px;color:var(--dim)}
+.li>small{text-align:right;flex:none}
+input[type=text],input[type=search],input[type=number],input[type=datetime-local],select{width:100%;min-height:48px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:#071319;padding:0 14px;-webkit-user-select:text;user-select:text}
+input[type=range]{width:100%;accent-color:var(--jade);min-height:44px}
+label.f{display:block;font-size:14px;color:var(--dim);margin:12px 0 4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:14px;border-top:1px solid var(--line);min-height:52px;cursor:pointer}
+.sw small{display:block;color:var(--dim);font-size:14px;line-height:1.4}
+.sw input{appearance:none;flex:none;width:48px;height:28px;border-radius:14px;background:#24404a;position:relative;margin:0;cursor:pointer}
+.sw input::after{content:'';position:absolute;width:22px;height:22px;border-radius:50%;background:#eef3ee;top:3px;left:3px;transition:left .15s}
+.sw input:checked{background:#5fae94}.sw input:checked::after{left:23px}
+code{display:block;background:#071319;border-radius:10px;padding:12px;font-size:14px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all;margin:8px 0}
+ol{margin:0;padding-left:20px}li{margin:4px 0;word-break:keep-all}
+</style>
+<section class="sheet" id="sInfo" hidden><button class="x" aria-label="닫기">×</button><div id="info"></div></section>
+<section class="sheet" id="sFind" hidden><button class="x" aria-label="닫기">×</button><h2>찾기</h2>
+ <label class="f" for="q">별자리, 별, 행성, 은하 이름</label><input id="q" type="search" placeholder="예: 오리온, 북두칠성, 목성" autocomplete="off">
+ <h3 id="fh">지금 잘 보이는 별자리</h3><div id="fl"></div></section>
+<section class="sheet" id="sTime" hidden><button class="x" aria-label="닫기">×</button><h2>시간과 위치</h2>
+ <p class="sub" id="tNow"></p>
+ <input id="tr" type="range" min="-720" max="720" step="1" value="0" aria-label="시간을 앞뒤 12시간으로 옮기기">
+ <div class="chips" id="tc"><button data-t="now">지금</button><button data-t="21">오늘 밤 9시</button><button data-t="-30">한 달 전</button><button data-t="30">한 달 뒤</button><button data-t="play" id="play" aria-pressed="false">시간 흐르게</button></div>
+ <label class="f" for="td">날짜와 시각 (이 폰의 시간대)</label><input id="td" type="datetime-local">
+ <h3>보는 곳</h3><div class="acts" style="margin:4px 0 12px"><button class="pri" id="gps">내 위치 쓰기 (GPS)</button></div><select id="city" aria-label="도시"></select>
+ <div class="two"><div><label class="f" for="la">위도</label><input id="la" type="number" step="0.01" min="-90" max="90" inputmode="text"></div><div><label class="f" for="lo">경도</label><input id="lo" type="number" step="0.01" min="-180" max="180" inputmode="text"></div></div>
+ <p class="sub" style="margin-top:10px">같은 나라 안에서는 가까운 도시만 골라도 별자리 위치가 1~3도 안에서 맞습니다.</p></section>
+<section class="sheet" id="sOpt" hidden><button class="x" aria-label="닫기">×</button><h2>보기 설정</h2><div id="opts" style="margin-top:14px"></div>
+ <h3>자료</h3><p class="sub">별 15,598개의 위치·밝기·거리: HYG 목록 v4.1(히파르코스·가이아 등). 별자리 선과 은하수: d3-celestial. 해·달·행성 계산: Astronomy Engine. 먼 별일수록 거리 오차가 큽니다. 별자리 신화는 여러 갈래 중 널리 알려진 것을 골랐습니다.</p></section>
+<section class="sheet" id="sHelp" hidden><button class="x" aria-label="닫기">×</button><div id="help"></div></section>
+<style>
+#bQuiz{pointer-events:auto;min-height:46px;padding:0 20px;border-radius:23px;background:#0b1a22e0;border:1px solid #a9d8c466;font-weight:700;font-size:15px}
+#card{position:fixed;left:0;right:0;bottom:0;max-height:43%;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-radius:22px 22px 0 0;padding:14px 18px max(16px,env(safe-area-inset-bottom));z-index:4;touch-action:pan-y}
+@media(min-width:760px){#card{left:16px;right:auto;bottom:16px;width:400px;max-height:calc(100% - 110px);border-radius:22px}}
+#card header{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--dim);gap:8px;margin-bottom:2px}
+#card header button{color:var(--ink);font-size:14px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+#qq{font:700 23px/1.3 var(--serif);margin:0 0 4px;word-break:keep-all}
+#qw{font-size:15px;color:var(--jade)}
+#qh{border-top:1px solid var(--line);margin-top:8px;padding:8px 0 2px;font-size:16px;line-height:1.5;word-break:keep-all}
+#qh small{display:block;color:var(--dim);font-size:14px}
+#ql{margin:4px 0 0;padding-left:30px;font-size:14px;color:var(--dim)}
+#qb{height:8px;border-radius:4px;background:#071319;margin:8px 0 2px;overflow:hidden}#qb i{display:block;height:100%;border-radius:4px;width:0}
+#card .acts{margin:10px 0 0}#card .acts button{flex:1 1 auto;padding:0 12px}
+.pt{font:700 44px/1.1 var(--serif);color:var(--jade);margin:4px 0}
+.ph{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0 14px;font-size:15px}.ph dt{color:var(--dim)}.ph dd{margin:0;text-align:right}
+</style>
+<section class="sheet" id="sQuiz" hidden><button class="x" aria-label="닫기">×</button><div id="qs"></div></section>
+<section id="card" hidden aria-label="별자리 찾기 문제"><header><span id="qn"></span><span><button id="qsen">센서 켜기</button> <button id="qx">그만하기</button></span></header><div id="qc"></div></section>
+<style>
+#veil{position:fixed;inset:0;background:#02050a;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;z-index:6}
+#menu{position:fixed;right:0;top:0;bottom:0;width:min(264px,78vw);z-index:7;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:7px;padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) 12px;visibility:hidden;transition:visibility 0s .4s;touch-action:pan-y;perspective:700px}
+.mi{transform:translateX(115%) rotateY(-55deg);transform-origin:right;opacity:0;transition:transform .2s ease-in,opacity .2s}
+#menu h3{margin:8px 4px 0;font-size:16px;color:var(--jade)}
+#menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;flex:none;padding:0 16px;border-radius:14px;background:#12303a;font-weight:500;font-size:16px;text-align:left}
+#menu svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--jade);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#menu footer{margin-top:auto;padding:14px 4px 0;font-size:14px;color:var(--dim)}
+#menu footer a{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);text-decoration:none;font-size:14px;overflow-wrap:anywhere}
+#tab{position:fixed;right:0;top:25%;z-index:8;width:34px;min-height:92px;border-radius:14px 0 0 14px;background:#12303ae6;display:grid;place-items:center;transition:right .3s cubic-bezier(.2,.9,.3,1)}
+#tab::before{content:'';position:absolute;inset:0 0 0 -12px}
+#tab span{writing-mode:vertical-rl;font-size:14px;font-weight:700;letter-spacing:2px}
+.open #veil{opacity:.62;visibility:visible}
+.open #menu{visibility:visible;transition:visibility 0s}
+.open .mi{transform:none;opacity:1;transition:transform .42s cubic-bezier(.2,1.25,.4,1) calc(var(--i)*42ms),opacity .2s calc(var(--i)*42ms)}
+.open #tab{right:min(264px,78vw)}
+.open #bot,.open #zoom,.open #top .row{visibility:hidden}
+.inq .nq{display:none!important}
+@media (orientation:landscape) and (max-height:520px){
+ .sheet,#card{left:max(8px,env(safe-area-inset-left));right:auto;bottom:8px;width:min(42vw,400px);max-height:calc(100% - 16px);border-radius:18px}
+ #zoom{right:max(52px,calc(env(safe-area-inset-right) + 44px));top:auto;bottom:14px;transform:none}
+ #bot{bottom:12px;gap:6px}#bot .go{min-height:46px;font-size:15px}#bot{grid-template-columns:auto auto;justify-content:center}#read{grid-column:1/-1}
+ #tab{top:32%}
+}
+</style>
+<div id="veil"></div>
+<nav id="menu" aria-label="메뉴">
+<h3 class="mi" style="--i:0">둘러보기</h3>
+<button class="mi nq" id="bFind" style="--i:1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg><span>이름으로 찾기</span></button>
+<button class="mi nq" id="bWhen" style="--i:2"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/></svg><span>시간과 위치</span></button>
+<button class="mi " id="bOpt" style="--i:3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg><span>보기 설정</span></button>
+<h3 class="mi nq" style="--i:4">찾기 문제</h3>
+<button class="mi nq" data-m="con" style="--i:5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17 9 7l7 4 4-6"/><circle cx="4" cy="17" r="1.600"/><circle cx="9" cy="7" r="1.600"/><circle cx="16" cy="11" r="1.600"/><circle cx="20" cy="5" r="1.600"/></svg><span>별자리</span></button>
+<button class="mi nq" data-m="star" style="--i:6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6-5.300-2.900L6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg><span>유명한 별</span></button>
+<button class="mi nq" data-m="dso" style="--i:7"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9.500" ry="4.200" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="2"/></svg><span>은하·성단·성운</span></button>
+<button class="mi nq" data-m="body" style="--i:8"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M6.500 14.500C3.500 16.500 2 18 2.600 18.900c1 1.500 6.500-.700 12-4.400s8.300-7.500 7.200-9c-.500-.800-2.600-.500-5.300.800"/></svg><span>태양계</span></button>
+<button class="mi nq" data-m="all" style="--i:9"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.500l9 10H20M4 17h3.500l2.500-2.800M14 9.800 16.500 7H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/></svg><span>전체 섞어서</span></button>
+<footer class="mi" style="--i:10">created by siomatcha<a href="mailto:bizmail3333@gmail.com" aria-label="siomatcha에게 메일 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.200"/><path d="m3.500 7 8.500 6.500L20.500 7"/></svg>bizmail3333@gmail.com</a></footer>
+</nav>
+<button id="tab" aria-controls="menu" aria-expanded="false" aria-label="메뉴 열기"><span>메뉴</span></button>
+<div id="toast" role="status" hidden></div>
+<div id="red" hidden></div>
+<div id="load">밤하늘을 펼치는 중<small id="lp">별 자료를 받고 있습니다</small></div>
+
+<script src="astronomy.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),D=Math.PI/180,LINK=location.href;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const DECL=[141,129,119,108,98,88,79,69,60,51,43,34,25,17,8,-1,-9,-18,-27,-36,-45,-55,-64,-74,-84,-94,-104,-115,-126,-137,-149,-161,-172,176,164,152,128,116,105,95,86,77,69,60,53,45,37,30,22,15,7,0,-8,-16,-24,-32,-41,-50,-59,-68,-78,-88,-98,-109,-120,-132,-145,-159,-174,171,156,142,86,78,71,66,61,56,51,46,40,35,28,22,16,10,4,-2,-8,-14,-21,-28,-36,-45,-53,-61,-70,-78,-86,-95,-104,-115,-130,-152,173,137,112,97,49,47,46,44,42,41,39,36,33,28,22,16,10,4,-1,-5,-10,-14,-20,-27,-35,-43,-51,-58,-64,-69,-73,-76,-77,-74,-62,-17,31,45,49,50,32,32,32,31,31,30,30,29,27,23,17,10,2,-4,-9,-12,-14,-17,-21,-27,-35,-42,-49,-54,-57,-58,-57,-52,-43,-29,-13,3,15,23,28,31,23,23,23,23,23,23,23,22,21,18,12,4,-5,-12,-17,-19,-20,-20,-22,-26,-32,-38,-43,-46,-46,-44,-38,-30,-20,-11,-3,4,10,15,19,22,17,18,18,18,17,17,17,16,16,13,6,-3,-12,-18,-22,-24,-24,-23,-21,-20,-23,-28,-31,-33,-32,-28,-22,-15,-8,-3,1,4,7,11,14,16,14,14,14,14,14,13,12,12,11,8,1,-7,-16,-21,-24,-24,-23,-19,-15,-11,-10,-12,-16,-18,-18,-15,-11,-7,-3,0,1,3,5,8,11,13,11,11,11,11,11,10,10,9,8,4,-2,-10,-17,-21,-22,-21,-17,-13,-8,-4,-2,-2,-5,-8,-9,-8,-6,-3,0,1,1,2,4,6,9,11,10,10,9,9,9,9,8,8,6,2,-4,-11,-17,-20,-19,-16,-12,-7,-4,-1,1,2,0,-2,-4,-4,-3,-2,0,0,0,0,2,5,7,9,9,9,9,9,9,9,8,7,5,0,-6,-12,-16,-18,-16,-12,-8,-4,-1,1,3,3,2,0,-1,-1,-1,-1,0,-1,-2,-2,0,3,6,8,8,9,9,10,10,10,9,7,4,-1,-7,-12,-15,-16,-13,-10,-6,-2,0,2,3,4,3,2,1,0,0,-1,-1,-2,-4,-4,-3,0,3,6,6,8,10,11,12,12,11,8,4,-2,-8,-13,-15,-14,-12,-8,-5,-1,1,3,4,5,5,4,3,2,1,0,-2,-4,-6,-7,-6,-4,0,3,4,7,10,12,14,14,13,10,5,-2,-9,-14,-15,-14,-12,-8,-5,-1,2,4,5,6,6,6,6,5,4,1,-2,-6,-9,-10,-9,-7,-4,0,2,6,10,13,15,16,15,11,5,-3,-11,-16,-18,-16,-14,-10,-6,-2,1,4,6,8,10,11,11,10,7,3,-2,-7,-11,-13,-12,-10,-6,-2,1,5,10,14,17,18,17,13,5,-6,-15,-21,-22,-21,-17,-13,-9,-4,1,5,9,12,15,17,18,17,13,6,-2,-9,-14,-16,-15,-12,-9,-4,-2,4,9,13,17,19,17,12,0,-14,-24,-29,-29,-27,-23,-17,-12,-6,0,6,12,17,22,26,29,29,25,16,3,-9,-16,-19,-18,-15,-11,-7,-8,-3,2,6,8,7,2,-10,-24,-35,-39,-39,-37,-32,-26,-19,-12,-5,2,10,17,25,32,38,44,49,51,48,36,11,-13,-23,-24,-22,-18,-13,-31,-27,-25,-26,-29,-35,-42,-48,-51,-51,-48,-44,-39,-32,-25,-18,-10,-2,6,14,22,31,39,47,56,64,72,79,87,92,94,23,-45,-44,-40,-35];
+const MW='data:image/jpeg;base64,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DWFPqDNnms24uCQSTWHfaiqAgGudutRd2OGrOeZnPJqOiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiinI5Vga6PR77a4BNdlb3QaIYokk3Goyc009KSimNGrDkVSuLFHU/LXOajp+wkgViOpVsU2iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipYADIM112kxrsBxXQQxFiABXZ+GdJea5Q7e9e6+HNEdLNTs7Vc1O2MMZyK4PW70W8bnNeT+INZeWZkDVzHLvuNTxttYGtW21ExpjNV7u7Mp61nu+BkmsjULwIhANcpeXTSSHmqRJJ5pKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKuWUxjlHNdjp10HiAzWmDkdaXNBOaSiigjIrOv7YSRniuPvrcpIeKoEYNFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFSwAmQYrsNIB2DNdjpcCvIua9W8IWsSTJkCvc9IktIdPG4r0rlvFuq2sSMVda8N8U+IY23or15zPMbictnNKowKWl3EU13wMk1l398I1ODXLXl80jEZrOJyc0lFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFOVirZra02+KMATXV2s4kQc1Zop23imkYoopkiBlxWJqGn7wSBXNXVo0THiqR4NFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKqljgVq6fZM7g4rrrKDykFdFpkhWQc16BompG32tu6V0Vz45e2tNolxgeteeeIfHM9yWUSE59689vL+e7uCSx5NS26kLzViikJwKz727EaHmuUv70yOeazCSTmkoooooooooooooooooooooooooooooooooooooooooqWGQo4xXT6VdlgATXRRtuQGnr1qYbdtRNTaKKjkQMpzXOavEgBIxXMSffNNooooooooooooooooooooooooooooooooooooooooooooooooooooooooooq7ZQeZIOK66ws1SMHFaigKBVu3m8twa27fVtseN1UdS1F5FIDVhfZpbmTPJqYacYxkrRs2cYooqvczCOM81yep3pZyAaxWYs2abRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRUkUZdxiuk0q1YYJFdLGu1BT6duppOaKKKincLGTXJ6tc7mIzWCxy2aSiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiinIMtiuh0i2yQcV1UKbUAFTeWcZxUMsnljmqw1D59oNaNnDJeOBgmu40fww0kIZkpdW0VLaM/LiuLuowkpFVaa7BVrB1W8CqQDXKzyl5Cc1DRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRQOTWvpluHcZFddaW6xxjAq3RRRRRRWdqMuyI81xl7KXlNU6KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKlgx5grr9IUeWK6CFMsK1o7QNBnFYWqxMgbArEtI2e8APrXrPg7QhcFGKZr1u20qK0sM7QOK898XTqjOorzS6k3ymqrNgE1k398I1IzXLXt2ZXPNZ55NFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFA4Na2m3IjcZNdZaXSOg5q6CCMiloooooPSsbVmxEa424OZT9aiooooooooooooooooooooooooooooooooooooooooooooooooooooooooooAJqxBExcYFdjokLEAEGurhtG4OK2oIsW+CKwdWiT5s1laZYtLqA2Lnmvd/A9g0UKFkx9a7DWbpILIjOOK8X8UXolmfmuIkOWNU7qUJEea4/U7ktIQDWSSScmkoooooooooooooooooooooooooooooooooooooooooooop6SFDkGtew1AowBauntLxZFHNXgQRkUtFFFIelYWrk7DXIzZ8w1HRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRSgZOK0LOxaZhxXSWGhliPlrtdF0Egr8tdYNHWO33EVk3Uy25Kg1y2pTmWbCmuv8CaKl3doZF717nBY2+m6cGGBgVxPijWl2OivXkmq3ZlnY5rDmmCAkmuf1LUBgqDXMzymRyahoooooooooooooooooooooooooooooooooooooooooooooopyuVORWrY37RsAWrp7O+WRQM1oqwYZFLRRQelZmo23mRmuQvbYxyHiqNFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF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jZ6vDZRjawGKdeeNdkJAl/WvPvEPi559wEpP4151qOovcSkliayWbPJNU7q5WNDzXMahqJZiAaxZJWdsk1HRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRU1uMyiu00ZcIpNdTbGPYM4pl0E7VRI5p8cLOcAVZ+wSbM7TVZ42RsEUoIxUb4NQSQq45FZd5pquDgVg3OlurEhaz5LR07VCY2Ham4PpSUUUUUUUUUUUUUUUUUUUUUUU5UZjwKtw2Lydqs/2U+Pu0+HS3MgytdTpWixkAsorTutIt1i4UVhz6XHk4AqODTVEn3a2rSxxgBa6Gx02U4IBq7cpJDCQSa4zWA0rEdaz9M0wvdg7e9ey+E9KQW6kjtXRagVs4sqcYrkb/AMQvGxUPWDc6/NJn5zWPcXskrEljVCSYDkmqFzfoin5q56/1IuSAaxJJC7ZNMooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooqa3bEozXYaVMvlgZrdSYgcGlaUt1NOhUO9b2n2cZYFsV0H2W2+zds4rltVhjSQ7axmODTc0UhUHrUElqj9qpy6YjdhWfNo4OcCqMmjsP4agbSnH8NQtpsg/hNRNYyD+E1C1u6noaZ5T+ho8p/SkMbDtSFSO1JRRRRRRRRRRRSgEnipo7Z3PQ1di0x27VfttJO4ZWtu209EUZWrYtUxjApyWig5C1ehcwjHSorq8O05NZhug74BrQsYfMYcV09nZIuCQK6nT4rcQ84rF14oMhK4y4hLvkitDSLYCYHFeiabdi0tx24qlret+ZERurgry5aSUnNUixqtPcLGpyawr7VMZCtWHcXzyE81SZyx5NNooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooopVOGzWvYX5iIBNbkWrJt5annVk/vVbs9UUuPmrft9UIUYNWjrEm3G6qFxdNMeTVXBNGw+hpMGkooppUHtTTCp7Uw2yHsKYbOM/wAIqJ9PjI+6KqyaSh6LUX9jr6UHR1/u1C+jDstU59IKgkLWXPZvGTwaqsjL1FNooooopdpPajBHakoAycVo2VkZWHFdHaaYqgZWtKO0RR0qZYlXtUoWrNvbmRgMVv2mieZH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';
+const CITY=[['서울',37.57,126.98],['인천',37.46,126.71],['수원',37.26,127.03],['춘천',37.88,127.73],['강릉',37.75,128.88],['청주',36.64,127.49],['대전',36.35,127.38],['세종',36.48,127.29],['전주',35.82,127.15],['광주',35.16,126.85],['여수',34.76,127.66],['대구',35.87,128.60],['안동',36.57,128.73],['포항',36.02,129.34],['울산',35.54,129.31],['부산',35.18,129.08],['창원',35.23,128.68],['제주',33.50,126.53],['서귀포',33.25,126.56],['울릉도',37.48,130.91],['평양',39.02,125.75],['도쿄',35.68,139.69],['오사카',34.69,135.50],['베이징',39.90,116.40],['상하이',31.23,121.47],['홍콩',22.32,114.17],['타이베이',25.03,121.56],['하노이',21.03,105.85],['방콕',13.76,100.50],['마닐라',14.60,120.98],['싱가포르',1.35,103.82],['자카르타',-6.21,106.85],['델리',28.61,77.21],['두바이',25.20,55.27],['시드니',-33.87,151.21],['오클랜드',-36.85,174.76],['런던',51.51,-0.13],['파리',48.86,2.35],['베를린',52.52,13.40],['로마',41.90,12.50],['카이로',30.04,31.24],['케이프타운',-33.92,18.42],['뉴욕',40.71,-74.01],['시카고',41.88,-87.63],['로스앤젤레스',34.05,-118.24],['밴쿠버',49.28,-123.12],['호놀룰루',21.31,-157.86],['상파울루',-23.55,-46.63]];
+const ZONE={'Asia/Tokyo':'도쿄','Asia/Shanghai':'상하이','Asia/Hong_Kong':'홍콩','Asia/Taipei':'타이베이','Asia/Bangkok':'방콕','Asia/Ho_Chi_Minh':'하노이','Asia/Singapore':'싱가포르','Australia/Sydney':'시드니','Europe/London':'런던','Europe/Paris':'파리','Europe/Berlin':'베를린','America/New_York':'뉴욕','America/Chicago':'시카고','America/Los_Angeles':'로스앤젤레스','America/Vancouver':'밴쿠버','Pacific/Honolulu':'호놀룰루'};
+const PL=[['Sun','태양','#fff1c4','태양계의 중심이자 지구에서 가장 가까운 별입니다. 맨눈이나 망원경으로 절대 직접 보지 마세요.'],['Moon','달','#eceadf','지구의 하나뿐인 위성입니다. 언제나 같은 면을 지구로 향한 채 약 27.3일에 한 바퀴를 돌고, 모양은 약 29.5일마다 되풀이됩니다.'],['Mercury','수성','#d8c9b4','태양에 가장 가까운 행성이라 해 진 직후나 뜨기 직전 낮은 하늘에서만 잠깐 보입니다. 이름은 신들의 전령 메르쿠리우스(헤르메스)에서 왔습니다.'],['Venus','금성','#fff6d6','달 다음으로 밝은 밤하늘의 천체입니다. 우리말로 저녁에는 개밥바라기, 새벽에는 샛별이라 불렀습니다. 사랑과 미의 여신 비너스의 이름을 가졌습니다.'],['Mars','화성','#ff9a6b','산화철 먼지로 덮여 붉게 보입니다. 전쟁의 신 마르스의 이름을 가졌고, 약 2년 2개월마다 지구에 가까워져 밝아집니다.'],['Jupiter','목성','#ffe6c0','태양계에서 가장 큰 행성입니다. 쌍안경을 고정하면 갈릴레이 위성 네 개가 보입니다. 신들의 왕 유피테르(제우스)의 이름을 가졌습니다.'],['Saturn','토성','#f3dca2','얼음 고리를 두른 행성입니다. 작은 망원경으로도 고리가 보입니다. 농경의 신 사투르누스의 이름을 가졌습니다.'],['Uranus','천왕성','#b5e6e6','아주 어두운 하늘에서 겨우 맨눈에 닿는 청록색 행성입니다. 거의 누운 채 자전합니다.'],['Neptune','해왕성','#8fb4ff','망원경이 있어야 보이는 가장 먼 행성입니다. 계산으로 위치를 먼저 예측해 1846년에 발견했습니다.']];
+const DIR=['북','북북동','북동','동북동','동','동남동','남동','남남동','남','남남서','남서','서남서','서','서북서','북서','북북서'];
+const dir=a=>DIR[Math.round(((a%360+360)%360)/22.5)%16];
+const mem={get(k,d){try{return JSON.parse(localStorage.getItem('sky-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('sky-'+k,JSON.stringify(v))}catch{}}};
+const OPT=[['lines','별자리 선',1],['names','별자리 이름',1],['stars','별 이름',1],['dso','성단·성운·은하',1],['milky','은하수',1],['under','땅 아래 하늘도 보기',0,'아직 뜨지 않은 별도 비쳐 보입니다'],['grid','고도·방위 눈금',0],['ecl','황도',0,'태양이 지나는 길. 행성도 이 근처에 있습니다'],['city','도시 하늘로 보기',0,'밝은 별만 남깁니다. 도심에서 견주기 좋습니다'],['red','빨간 야간 화면',0,'어둠에 적응한 눈을 지켜 줍니다']];
+const opt=Object.assign(Object.fromEntries(OPT.map(o=>[o[0],!!o[2]])),mem.get('opt',{}));
+let loc=mem.get('loc',null);
+if(!loc){let z='';try{z=Intl.DateTimeFormat().resolvedOptions().timeZone}catch{}const c=CITY.find(c=>c[0]===ZONE[z])||CITY[0];loc={n:c[0],la:c[1],lo:c[2]}}
+let obs=new Astronomy.Observer(loc.la,loc.lo,0);
+
+/* 시간 */
+let off=0,rate=0,lastT=performance.now();
+const now=()=>new Date(Date.now()+off);
+/* 벡터 */
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],norm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const sph=(ra,de)=>{const c=Math.cos(de*D);return[c*Math.cos(ra*D),c*Math.sin(ra*D),Math.sin(de*D)]};
+const mv=(M,v)=>[dot(M[0],v),dot(M[1],v),dot(M[2],v)],tr=M=>[0,1,2].map(i=>[M[0][i],M[1][i],M[2][i]]),mm=(A,B)=>{const T=tr(B);return A.map(r=>T.map(c=>dot(r,c)))};
+const altaz=e=>[Math.asin(Math.max(-1,Math.min(1,e[2])))/D,(Math.atan2(e[0],e[1])/D+360)%360];
+const enu=(az,al)=>[Math.cos(al*D)*Math.sin(az*D),Math.cos(al*D)*Math.cos(az*D),Math.sin(al*D)];
+let M=[[1,0,0],[0,1,0],[0,0,1]]; // J2000 적도 → 동·북·천정
+const sky=()=>{const r=Astronomy.Rotation_EQJ_HOR(now(),obs).rot,h=i=>[r[0][i],r[1][i],r[2][i]];M=[h(1).map(v=>-v),h(0),h(2)]};
+/* 시선 */
+let az=170,al=38,fov=78,cam=null,W=0,H=0,S=1,dpr=1,sensor=false,sel=null,fly=null;
+const camOf=(z,a)=>[[Math.cos(z*D),-Math.sin(z*D),0],[-Math.sin(a*D)*Math.sin(z*D),-Math.sin(a*D)*Math.cos(z*D),Math.cos(a*D)],enu(z,a)];
+const proj=c=>{const k=2/(1+c[2]);return[W/2+c[0]*k*S,H/2-c[1]*k*S]};
+const pe=e=>{const c=mv(cam,e);return c[2]<-.6?null:proj(c)};
+const unproj=(x,y)=>{x=(x-W/2)/S;y=(H/2-y)/S;const r=x*x+y*y,z=(4-r)/(4+r);return mv(tr(cam),[x*(1+z)/2,y*(1+z)/2,z])};
+const rescale=()=>{S=Math.max(W,H)/2/(2*Math.tan(fov*D/4))};
+
+/* WebGL */
+const cv=$('gl'),lab=$('lab'),L=lab.getContext('2d'),gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});
+const FULL='attribute vec2 p;varying vec2 q;void main(){q=p;gl_Position=vec4(p,0.,1.);}';
+const HEAD='precision highp float;varying vec2 q;uniform vec2 hs;uniform float S;uniform mat3 iv;vec3 ray(){vec2 p=q*hs/S;float r=dot(p,p);float z=(4.-r)/(4.+r);return iv*vec3(p*(1.+z)*.5,z);}';
+const SKY=HEAD+`uniform mat3 im;uniform sampler2D mw;uniform float my;
+float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){vec3 d=ray();float a=max(d.z,0.);
+vec3 c=mix(vec3(.075,.17,.2),vec3(.022,.05,.09),smoothstep(0.,.35,a));c=mix(c,vec3(.010,.018,.042),smoothstep(.25,1.,a));
+c+=vec3(.10,.055,.03)*exp(-a*13.);
+if(my>0.){vec3 e=im*d;vec2 t=vec2(atan(e.y,e.x)/6.2831853+1.,.5-asin(clamp(e.z,-1.,1.))/3.1415927);float m=texture2D(mw,t).r;
+if(m>.01){float f=n(e*9.)*.5+n(e*21.)*.3+n(e*47.)*.2;m*=.45+1.25*f;float du=smoothstep(.5,.72,n(e*13.+4.));m*=1.-.45*du;
+c+=my*.95*(vec3(.20,.24,.30)*m+vec3(.34,.27,.21)*m*m*1.3);}}
+c+=(h(vec3(gl_FragCoord.xy,1.))-.5)/160.;gl_FragColor=vec4(c,1.);}`;
+const GROUND=HEAD+`uniform float ga;
+void main(){vec3 d=ray();float al=asin(clamp(d.z,-1.,1.))*57.29578;if(al>7.)discard;float z=atan(d.x,d.y);float px=57.3/S*1.2;
+float r1=3.1+1.1*sin(z*5.+1.)+.8*sin(z*11.+2.2)+.35*sin(z*23.)+.12*sin(z*61.+.6);
+float r2=1.7+.9*sin(z*4.+3.3)+.6*sin(z*9.+.4)+.28*sin(z*27.+1.)+.07*sin(z*83.);
+float r3=.2+.5*sin(z*3.+5.)+.35*sin(z*13.+1.5)+.10*sin(z*41.)+.05*sin(z*157.);
+float a1=1.-smoothstep(r1-px,r1+px,al),a2=1.-smoothstep(r2-px,r2+px,al),a3=1.-smoothstep(r3-px,r3+px,al);
+vec3 c=mix(vec3(.050,.115,.135),vec3(.030,.072,.088),a2);c=mix(c,vec3(.012,.030,.038),a3);c*=mix(1.,.45,smoothstep(0.,-50.,al));
+gl_FragColor=vec4(c,a1*ga);}`;
+const SV=`attribute vec3 p;attribute vec4 a;uniform mat3 m;uniform vec2 hs;uniform float S,pr,lim,gain,tm;varying vec4 c;varying float sz;
+void main(){vec3 v=m*p;if(v.z<-.6||a.x>lim+.6){gl_Position=vec4(3.,3.,0.,1.);gl_PointSize=1.;return;}
+float k=2./(1.+v.z);gl_Position=vec4(v.xy*k*S/hs,0.,1.);
+float b=4.6-a.x+gain;float r=.80*pow(1.40,max(b,-1.));float f=clamp(lim+.6-a.x,0.,1.)*clamp(.5+.2*(b+1.),.22,1.);
+f*=1.+.13*sin(tm*(2.+fract(p.x*91.)*3.)+p.y*700.);
+c=vec4(a.yzw,f);sz=max(r*7.,4.)*pr;gl_PointSize=sz;}`;
+const SF=`precision mediump float;varying vec4 c;varying float sz;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;
+float core=1.-smoothstep(.13,.13+3./sz,d);float halo=pow(1.-d,3.6)*.55;vec3 col=mix(c.rgb,vec3(1.),core*.55);gl_FragColor=vec4(col*(core+halo)*c.a,1.);}`;
+const prog=(v,f)=>{const P=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));gl.attachShader(P,o)}gl.linkProgram(P);const u={};return{P,u:n=>u[n]??=gl.getUniformLocation(P,n)}};
+let G=null,stars=[],SV3=[],cons=[],ST={},dsos=[],asts=[],byHip={},bodies=[];
+const glInit=()=>{G={sky:prog(FULL,SKY),gr:prog(FULL,GROUND),st:prog(SV,SF),q:gl.createBuffer(),b:gl.createBuffer(),t:gl.createTexture()};
+ gl.bindBuffer(gl.ARRAY_BUFFER,G.q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ gl.bindTexture(gl.TEXTURE_2D,G.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+ const im=new Image;im.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,G.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.REPEAT],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)};im.src=MW;
+ const A=new Float32Array(stars.length*7);stars.forEach((s,i)=>{A.set([...SV3[i],s[2],...bv(s[3])],i*7)});gl.bindBuffer(gl.ARRAY_BUFFER,G.b);gl.bufferData(gl.ARRAY_BUFFER,A,gl.STATIC_DRAW)};
+const BV=[[-.3,.62,.74,1],[0,.78,.86,1],[.3,.95,.97,1],[.6,1,.95,.84],[1,1,.84,.62],[1.5,1,.7,.44],[2,1,.56,.32]];
+const bv=x=>{let i=0;while(i<BV.length-2&&x>BV[i+1][0])i++;const a=BV[i],b=BV[i+1],t=Math.max(0,Math.min(1,(x-a[0])/(b[0]-a[0])));return[1,2,3].map(j=>a[j]+(b[j]-a[j])*t)};
+const m3=m=>[m[0][0],m[1][0],m[2][0],m[0][1],m[1][1],m[2][1],m[0][2],m[1][2],m[2][2]];
+const limit=()=>opt.city?3.2+Math.max(0,Math.log2(78/fov))*.9:Math.min(7.4,5.7+Math.max(0,Math.log2(78/fov))*.9);
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const drawGL=t=>{const hs=[W/2,H/2],full=p=>{gl.useProgram(p.P);gl.bindBuffer(gl.ARRAY_BUFFER,G.q);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.uniform2fv(p.u('hs'),hs);gl.uniform1f(p.u('S'),S);gl.uniformMatrix3fv(p.u('iv'),false,m3(tr(cam)))};
+ gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);full(G.sky);gl.uniformMatrix3fv(G.sky.u('im'),false,m3(tr(M)));gl.uniform1f(G.sky.u('my'),opt.milky&&!opt.city?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);const s=G.st;gl.useProgram(s.P);gl.bindBuffer(gl.ARRAY_BUFFER,G.b);const pa=gl.getAttribLocation(s.P,'p'),aa=gl.getAttribLocation(s.P,'a');gl.enableVertexAttribArray(pa);gl.enableVertexAttribArray(aa);gl.vertexAttribPointer(pa,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(aa,4,gl.FLOAT,false,28,12);
+ gl.uniformMatrix3fv(s.u('m'),false,m3(mm(cam,M)));gl.uniform2fv(s.u('hs'),hs);gl.uniform1f(s.u('S'),S);gl.uniform1f(s.u('pr'),dpr);gl.uniform1f(s.u('lim'),limit());gl.uniform1f(s.u('gain'),Math.max(0,Math.log2(78/fov))*.45);gl.uniform1f(s.u('tm'),calm.matches?0:t/1000%1000);gl.drawArrays(gl.POINTS,0,stars.length);
+ gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);full(G.gr);gl.uniform1f(G.gr.u('ga'),opt.under?.62:1);gl.drawArrays(gl.TRIANGLES,0,3)};
+
+/* 해·달·행성 */
+let bT=0,bL='';
+const calcBodies=()=>{const t=now(),k=loc.la+','+loc.lo;if(bodies.length&&Math.abs(t-bT)<20000&&k===bL)return;bT=+t;bL=k;bodies=PL.map(p=>{const e=Astronomy.Equator(p[0],t,obs,false,true),i=Astronomy.Illumination(p[0],t);return{k:'body',id:p[0],n:p[1],col:p[2],txt:p[3],v:sph(e.ra*15,e.dec),ra:e.ra*15,de:e.dec,mag:i.mag,au:e.dist,ph:i.phase_fraction}})};
+const SIZE={Sun:.533,Moon:.518};
+const DIA={Mercury:4879,Venus:12104,Mars:6792,Jupiter:142984,Saturn:120536,Uranus:51118,Neptune:49528};
+const glow={};const glowOf=c=>glow[c]??=(()=>{const g=document.createElement('canvas');g.width=g.height=128;const x=g.getContext('2d'),r=x.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,c+'cc');r.addColorStop(.25,c+'44');r.addColorStop(1,c+'00');x.fillStyle=r;x.fillRect(0,0,128,128);return g})();
+const bodyR=b=>{const deg=SIZE[b.id]||2*Math.atan(DIA[b.id]/2/(b.au*149597870.7))/D;return Math.max(deg*D*S/2,b.id==='Sun'?15:b.id==='Moon'?13:Math.max(1.3,Math.min(4.6,2.7-b.mag*.5)))};
+const drawBody=(b,p,lit)=>{const r=bodyR(b);L.globalAlpha=lit;const g=glowOf(b.col),R=r*(b.id==='Sun'?5:b.id==='Moon'?2.6:5);L.drawImage(g,p[0]-R,p[1]-R,2*R,2*R);
+ if(b.id==='Moon'){const s=pe(mv(M,bodies[0].v))||pe(mv(M,norm(b.v.map((v,i)=>v*3+bodies[0].v[i]))))||[p[0]+1,p[1]];const n=mv(cam,mv(M,b.v)),sv=mv(cam,mv(M,bodies[0].v));const tx=sv[0]-n[0]*dot(sv,n),ty=sv[1]-n[1]*dot(sv,n);
+  L.save();L.translate(p[0],p[1]);L.rotate(Math.atan2(-ty,tx));L.fillStyle='#26323a';L.beginPath();L.arc(0,0,r,0,7);L.fill();L.fillStyle=b.col;L.beginPath();L.arc(0,0,r,-Math.PI/2,Math.PI/2);const w=r*(1-2*b.ph);L.ellipse(0,0,Math.abs(w),r,0,Math.PI/2,-Math.PI/2,w>0);L.fill();
+  L.globalAlpha=lit*.16;L.fillStyle='#46505a';L.beginPath();L.arc(r*.3,-r*.35,r*.24,0,7);L.arc(r*.1,r*.2,r*.3,0,7);L.arc(r*.55,r*.1,r*.18,0,7);L.fill();L.restore()}
+ else{L.fillStyle=b.col;if(b.id==='Saturn'&&r>2.5){L.strokeStyle=b.col;L.lineWidth=Math.max(1,r*.3);L.beginPath();L.ellipse(p[0],p[1],r*2,r*.5,-.3,0,7);L.stroke()}L.beginPath();L.arc(p[0],p[1],r,0,7);L.fill()}
+ L.globalAlpha=1};
+
+/* 이름표와 선 */
+let hits=[];const F={c:"700 17px 'Gowun Batang',serif",s:"400 14px 'Gowun Batang',serif",b:"700 15px 'Gowun Batang',serif"};
+const boxes=[];const put=(txt,x,y,font,col,a,al2,force)=>{L.font=font;const w=L.measureText(txt).width,h=18,x0=al2==='c'?x-w/2:x;if(x0+w<0||x0>W||y<-10||y>H+10)return null;const B=[x0-3,y-h/2-1,x0+w+3,y+h/2+1];if(!force&&boxes.some(b=>B[0]<b[2]&&B[2]>b[0]&&B[1]<b[3]&&B[3]>b[1]))return null;boxes.push(B);L.globalAlpha=a;L.fillStyle=col;L.fillText(txt,x0,y);L.globalAlpha=1;return B};
+const vis=e=>e[2]>.03?1:opt.under?.45:e[2]>-.02&&0;
+const seg=(a,b,g)=>{const c1=mv(cam,a),c2=mv(cam,b);if(c1[2]<-.4||c2[2]<-.4)return;const p=proj(c1),q=proj(c2),dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);if(l<g*2.5||(Math.max(p[0],q[0])<0||Math.min(p[0],q[0])>W||Math.max(p[1],q[1])<0||Math.min(p[1],q[1])>H))return;const ux=dx/l*g,uy=dy/l*g;L.moveTo(p[0]+ux,p[1]+uy);L.lineTo(q[0]-ux,q[1]-uy)};
+const poly=(pts)=>{let on=false;for(const e of pts){const c=mv(cam,e);if(c[2]<-.4||(!opt.under&&e[2]<0)){on=false;continue}const p=proj(c);on?L.lineTo(p[0],p[1]):L.moveTo(p[0],p[1]);on=true}};
+let qz=null;const Q=()=>qz&&!qz.done;
+const isSel=(k,id)=>sel&&sel.k===k&&sel.id===id;
+const arrow=(c,txt)=>{const g=Math.atan2(-c[1],c[0]),R=Math.min(W,H)*.36,x=W/2+R*Math.cos(g),y=H/2+R*Math.sin(g);L.save();L.translate(x,y);L.rotate(g);L.fillStyle='#ff8468';L.beginPath();L.moveTo(16,0);L.lineTo(-8,-11);L.lineTo(-3,0);L.lineTo(-8,11);L.fill();L.restore();put(txt,W/2+(R-34)*Math.cos(g),H/2+(R-34)*Math.sin(g),F.b,'#ff8468',1,'c',1)};
+const draw2=t=>{L.setTransform(dpr,0,0,dpr,0,0);L.clearRect(0,0,W,H);L.textBaseline='middle';L.lineCap='round';boxes.length=0;hits=[];boxes.push([0,0,230,62],[W-120,0,W,62]);if(!$('bot').hidden)boxes.push([W/2-125,H-205,W/2+125,H]);
+ if(opt.grid){L.strokeStyle='#a9d8c4';L.globalAlpha=.16;L.lineWidth=1;L.beginPath();for(let a=opt.under?-60:0;a<90;a+=15){const q=[];for(let z=0;z<=360;z+=4)q.push(enu(z,a));poly(q)}for(let z=0;z<360;z+=30){const q=[];for(let a=opt.under?-88:0;a<=88;a+=4)q.push(enu(z,a));poly(q)}L.stroke()}
+ if(opt.ecl){L.strokeStyle='#ffc9a0';L.globalAlpha=.55;L.setLineDash([5,6]);L.lineWidth=1.2;L.beginPath();const q=[];for(let z=0;z<=360;z+=4){const c=Math.cos(z*D),s=Math.sin(z*D);q.push(mv(M,[c,s*.917482,s*.397777]))}poly(q);L.stroke();L.setLineDash([])}
+ L.globalAlpha=1;
+ for(const c of cons){c.e=mv(M,c.v);c.pts=c.L.map(l=>l.map(v=>mv(M,v)))}
+ const strokeCon=(c,w,col,a)=>{for(const lo of[0,1]){if(lo&&!opt.under)continue;L.beginPath();for(const l of c.pts)for(let i=1;i<l.length;i++){const m=(l[i-1][2]+l[i][2])/2;if((m<.03)===!!lo)seg(l[i-1],l[i],3.5)}L.strokeStyle=col;L.lineWidth=w;L.globalAlpha=lo?a*.4:a;L.stroke()}L.globalAlpha=1};
+ const q=Q();if(q?qz.lv<3:opt.lines)for(const c of cons)if(!isSel('con',c.id))strokeCon(c,1.1,'#a9d8c4',c.rank<3?.42:.24);
+ if(sel?.k==='con')strokeCon(sel,2,'#ff8468',.95);
+ if(sel?.k==='ast'){L.beginPath();for(let i=1;i<sel.V.length;i++){const a=mv(M,sel.V[i-1]),b=mv(M,sel.V[i]);if(vis(a)&&vis(b))seg(a,b,6)}L.strokeStyle='#ff8468';L.lineWidth=2;L.stroke()}
+ for(const b of[...bodies].reverse()){const e=mv(M,b.v),a=vis(e),p=a&&pe(e);if(!p)continue;if(b.mag>limit()+.5&&!isSel('body',b.id)&&!(q&&qz.lv<3&&qz.o.id===b.id))continue;drawBody(b,p,a);const r=bodyR(b);boxes.push([p[0]-r,p[1]-r,p[0]+r,p[1]+r]);hits.push([p[0],p[1],b,40]);b.p=p;b.a=a}
+ for(const[n,z]of[['북',0],['북동',45],['동',90],['남동',135],['남',180],['남서',225],['서',270],['북서',315]]){const p=pe(enu(z,-1.6));if(p)put(n,p[0],p[1],z%90?F.s:F.c,z%90?'#9db3b2':'#eef3ee',1,'c')}
+ for(const b of bodies)if(b.p){if(!q)put(b.n,b.p[0]+bodyR(b)+(isSel('body',b.id)?24:7),b.p[1],F.b,b.col,b.a,'l',isSel('body',b.id));b.p=null}
+ if(opt.names&&!q){const L2=fov>95?2:9;for(const c of cons){const a=vis(c.e);if(!a||(c.rank>L2&&!isSel('con',c.id)))continue;const p=pe(c.e);if(!p)continue;const s=isSel('con',c.id),B=put(c.n,p[0],p[1],F.c,s?'#ff8468':'#a9d8c4',(s?1:c.rank<3?.88:.6)*a,'c',s);if(B)hits.push([p[0],p[1],c,34])}}
+ if(q?qz.o.k==='dso'&&qz.lv<3:opt.dso&&!opt.city)for(const d of dsos){if(!q&&!isSel('dso',d.id)&&(d.mag??4)>limit()-.6)continue;const e=mv(M,d.v),a=vis(e),p=a&&pe(e);if(!p||p[0]<-20||p[0]>W+20||p[1]<-20||p[1]>H+20)continue;L.globalAlpha=.75*a;L.strokeStyle='#c9b8ff';L.lineWidth=1.1;L.beginPath();if(d.ty.includes('은하'))L.ellipse(p[0],p[1],8.5,4.2,-.5,0,7);else if(d.ty.includes('성단')){L.setLineDash([2,3]);L.arc(p[0],p[1],6.5,0,7)}else L.rect(p[0]-5.5,p[1]-5.5,11,11);L.stroke();L.setLineDash([]);L.globalAlpha=1;hits.push([p[0],p[1],d,20]);if(!q&&(fov<62||isSel('dso',d.id)))put(d.n,p[0]+11,p[1],F.s,'#c9b8ff',.9*a,'l')}
+ if(opt.stars&&!q){const lm=Math.min(limit(),fov>90?1:fov>60?1.7:fov>35?2.8:fov>18?4:7);for(let i=0;i<stars.length;i++){const s=stars[i];if(s[2]>lm)break;if(!s[8]&&!(fov<18&&s[6]))continue;const e=mv(M,SV3[i]),a=vis(e),p=a&&pe(e);if(p)put(s[8]||s[6],p[0]+(isSel('star',i)?24:8+Math.max(0,3-s[2])),p[1]+1,F.s,'#dfe8ea',.82*a,'l')}}
+ if(sel){const e=mv(M,sel.v),c=mv(cam,e),p=c[2]>-.6?proj(c):null,m=34;if(p&&p[0]>m&&p[0]<W-m&&p[1]>70&&p[1]<H-m){if(sel.k!=='con'&&sel.k!=='ast'){const r=16+(calm.matches?0:2*Math.sin(t/300))+(sel.k==='body'?bodyR(sel):0);L.strokeStyle='#ff8468';L.lineWidth=2;L.beginPath();L.arc(p[0],p[1],r,0,7);L.stroke()}}
+  else arrow(c,sel.n+' '+Math.round(Math.acos(Math.min(1,c[2]))/D)+'°')}
+ if(q)drawHint(strokeCon);
+ if(sensor||q){L.strokeStyle='#eef3ee';L.globalAlpha=q?.95:.6;L.lineWidth=1.2;L.beginPath();for(let i=0;i<4;i++){const a=i*Math.PI/2;L.moveTo(W/2+15*Math.cos(a),H/2+15*Math.sin(a));L.lineTo(W/2+23*Math.cos(a),H/2+23*Math.sin(a))}L.stroke();L.globalAlpha=1}};
+
+/* 고르기 */
+const starObj=i=>{const s=stars[i];return{k:'star',id:i,s,n:s[8]||(s[6]?(conBy(s[7])?.g||s[7])+' '+s[6]:s[5]?'HIP '+s[5]:'이름 없는 별'),v:SV3[i],ra:s[0],de:s[1],mag:s[2]}};
+const conBy=id=>cons.find(c=>c.id===id);
+const pick=(x,y,R=30)=>{let best=null,bd=1;for(const[a,b,o,r]of hits){const d=Math.hypot(a-x,b-y)/Math.min(r,R+10);if(d<bd){bd=d;best=o}}
+ const lm=limit();let sb=null,sd=1;for(let i=0;i<stars.length;i++){const s=stars[i];if(s[2]>lm)break;const e=mv(M,SV3[i]);if(!vis(e))continue;const p=pe(e);if(!p)continue;const d=Math.hypot(p[0]-x,p[1]-y);if(d<R){const w=d/R+Math.max(0,s[2])*.09;if(w<sd){sd=w;sb=i}}}
+ if(sb!==null&&(!best||best.k==='con'||sd<bd))return starObj(sb);if(best)return best;
+ for(const c of cons)for(const l of c.pts)for(let i=1;i<l.length;i++){if(!vis(l[i])||!vis(l[i-1]))continue;const a=pe(l[i-1]),b=pe(l[i]);if(!a||!b)continue;const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));if(Math.hypot(a[0]+t*dx-x,a[1]+t*dy-y)<14)return c}
+ return null};
+
+/* 설명 */
+const num=n=>n>=1e8?+(n/1e8).toPrecision(3)+'억':n>=1e4?(+(n/1e4).toPrecision(3)).toLocaleString('ko')+'만':n>=100?Math.round(n).toLocaleString('ko'):String(+n.toPrecision(2));
+const era=y=>y>=1948?'':y>=1945?'광복 무렵':y>=1910?'일제강점기':y>=1897?'대한제국':y>=1392?'조선 시대':y>=918?'고려 시대':y>=698?'남북국 시대':y>=-57?'삼국 시대':'';
+const hm=d=>d?d.toLocaleTimeString('ko',{hour:'numeric',minute:'2-digit'}):'—';
+const magW=m=>m<-2?'도시에서도 눈에 확 띔':m<1.5?'도시에서도 잘 보임':m<3?'도시에서도 맑으면 보임':m<4.5?'시골 하늘에서 보임':m<=6.5?'아주 어두운 곳에서만 보임':'쌍안경이나 망원경이 필요';
+const TY={O:'청색',B:'청백색',A:'백색',F:'황백색',G:'황색 (태양과 같은 무리)',K:'주황색',M:'적색',C:'짙은 적색',S:'적색',W:'청색'};
+const riseSet=o=>{if(o.k==='body'){const t=now(),R=s=>{try{return Astronomy.SearchRiseSet(o.id,obs,s,t,2)?.date}catch{return null}};let tt=null;try{tt=Astronomy.SearchHourAngle(o.id,obs,0,t).time.date}catch{}const r=R(1),s=R(-1);return{r,s,t:tt,st:r||s?0:altaz(mv(M,o.v))[0]>0?1:-1}}
+ const T=now(),r=Astronomy.Rotation_EQJ_EQD(T).rot,v=o.v,q=[0,1,2].map(j=>r[0][j]*v[0]+r[1][j]*v[1]+r[2][j]*v[2]),ra=Math.atan2(q[1],q[0])/D/15,de=Math.asin(q[2]),ph=loc.la*D;const lst=Astronomy.SiderealTime(T)+loc.lo/15,sid=.99726957*3600000,h=((ra-lst)%24+24)%24,ch=(Math.sin(-.5667*D)-Math.sin(ph)*Math.sin(de))/(Math.cos(ph)*Math.cos(de));const at=x=>new Date(+T+((x%24+24)%24)*sid);if(ch<-1)return{st:1,t:at(h)};if(ch>1)return{st:-1};const w=Math.acos(ch)/D/15;return{st:0,t:at(h),r:at(h-w),s:at(h+w)}};
+const season=ra=>{const d=(((ra/15-21)*15.2184)%365+365)%365;return new Date(2026,8,22+Math.round(d)).getMonth()+1};
+const tile=(a,b,c)=>`<div><span>${a}</span><b>${b}</b>${c?`<small>${c}</small>`:''}</div>`;
+const posTiles=o=>{const[a,z]=altaz(mv(M,o.v)),r=riseSet(o),up=a>0;
+ return tile('지금 위치',up?`${dir(z)}쪽 ${Math.round(a)}°`:'땅 아래',up?(a>70?'거의 머리 위':a>30?'중간 높이':a>12?'낮은 하늘':'지평선 가까이')+` · 방위 ${Math.round(z)}°`:`${dir(z)}쪽 지평선 아래 ${Math.round(-a)}°`)+(r.st===1?tile('뜨고 짐','하루 종일 떠 있음',`가장 높을 때 ${hm(r.t)}`):r.st===-1?tile('뜨고 짐','이곳에선 안 보임','지평선 위로 뜨지 않습니다'):tile('뜨고 짐',`${hm(r.r)} 뜸`,`${hm(r.s)} 짐 · 가장 높을 때 ${hm(r.t)}`))};
+const rd=o=>`<p class="sub">적경 ${Math.floor(o.ra/15)}시 ${Math.round(o.ra/15%1*60)}분 · 적위 ${o.de>0?'+':'−'}${Math.abs(o.de).toFixed(1)}° (J2000)</p>`;
+const inCon=o=>{try{return conBy(Astronomy.Constellation(o.ra/15,o.de).symbol)}catch{}};
+let links=[];const link=(o,t)=>{links.push(o);return`data-go="${links.length-1}"`};
+const acts=(o,extra='')=>`<div class="acts"><button class="pri" data-a="aim">${sensor?'화살표로 찾아가기':'화면 가운데로'}</button>${extra}${sensor&&o.k!=='con'&&o.k!=='ast'?'<button data-a="cal">실제 하늘과 맞추기</button>':''}</div>`;
+const listStars=a=>a.map(o=>`<button class="li" ${link(o)}><span><b>${esc(o.n)}</b><small>${o.mag.toFixed(1)}등급</small></span><small>${o.s[4]?num(o.s[4])+'광년':'거리 불확실'}</small></button>`).join('');
+const show=o=>{links=[];let h='';
+ if(o.k==='con'){const st=ST.con[o.id]||[''],top=stars.map((s,i)=>i).filter(i=>stars[i][7]===o.id).slice(0,6).map(starObj);
+  h=`<h2>${esc(o.n)}</h2><p class="sub">${esc(o.la)} · 저녁 9시에 가장 높은 때: ${season(o.ra)}월</p><p>${esc(st[0])}</p>${st[1]?`<h3>우리 옛 하늘에서는</h3><p>${esc(st[1])}</p>`:''}${acts(o)}<div class="big">${posTiles(o)}</div><h3>밝은 별과 지구에서의 거리</h3>${listStars(top)}<p class="sub" style="margin-top:12px">한 무리처럼 보여도 거리는 제각각입니다. 지구에서 볼 때만 이 모양이 됩니다.</p>`}
+ else if(o.k==='ast'){const u=[...new Set(o.H)].map(i=>starObj(byHip[i]));h=`<h2>${esc(o.n)}</h2><p class="sub">${esc(o.la)} · 저녁 9시에 가장 높은 때: ${season(o.ra)}월</p><p>${esc(o.txt)}</p>${o.ko?`<h3>우리 옛 하늘에서는</h3><p>${esc(o.ko)}</p>`:''}${acts(o)}<div class="big">${posTiles(o)}</div><h3>이루는 별</h3>${listStars(u)}`}
+ else if(o.k==='star'){const s=o.s,c=conBy(s[7]),d=s[4],y=now().getFullYear()-Math.round(d),T=4600*(1/(.92*s[3]+1.7)+1/(.92*s[3]+.62)),lum=d?Math.pow(10,.4*(4.83-(s[2]-5*Math.log10(d/32.6156)))):0,e=era(y);
+  h=`<h2>${esc(o.n)}</h2><p class="sub">${esc([s[9],c&&`${c.n}${s[6]?' '+s[6]+'별':''}`].filter(Boolean).join(' · '))}</p>${ST.star[s[9]]?`<p>${esc(ST.star[s[9]])}</p>`:''}${d>3?`<p class="note">지금 보는 이 빛은 ${y>0?(d>200?'약 ':'')+y+'년쯤':'기원전 '+num(1-y)+'년쯤'}${e?`, ${e}`:''}에 별을 떠났습니다.</p>`:''}
+  <div class="big">${tile('지구에서 거리',d?num(d)+'광년':'불확실',d?`약 ${num(d*9.4607e12/1e12)}조 km`:'너무 멀어 재기 어렵습니다')}${tile('보이는 밝기',s[2].toFixed(2)+'등급',magW(s[2]))}${posTiles(o)}${lum?tile('실제 밝기','태양의 '+(lum<.01?'100분의 1 이하':num(lum)+'배'),'눈에 보이는 빛 기준'):''}${tile('표면 온도',s[3]>-.35&&s[3]<1.9?`약 ${num(Math.round(T/100)*100)}℃`:s[3]>=1.9?'3천℃ 안팎':'2만℃ 이상',(TY[s[10][0]]||'')+(s[10]?` · 분광형 ${esc(s[10])}`:''))}</div>${acts(o,c?`<button ${link(c)}>${esc(c.n)} 이야기</button>`:'')}${rd(o)}`}
+ else if(o.k==='body'){const c=inCon(o),km=o.au*149597870.7,lm=o.au*8.3168;h=`<h2>${esc(o.n)}</h2><p class="sub">${esc(o.id)}${c?' · 지금 '+esc(c.n)+'에 있음':''}</p><p>${esc(o.txt)}</p><div class="big">${tile('지구에서 거리',num(km)+' km',lm<1?`빛으로 ${(lm*60).toFixed(1)}초`:lm<60?`빛으로 ${Math.round(lm)}분`:`빛으로 ${Math.floor(lm/60)}시간 ${Math.round(lm%60)}분`)}${tile('보이는 밝기',o.mag.toFixed(1)+'등급',o.id==='Sun'?'직접 보면 위험합니다':magW(o.mag))}${posTiles(o)}${o.id==='Moon'?tile('달 모양',moonName(),`밝은 면 ${Math.round(o.ph*100)}%`):''}</div>${acts(o,c?`<button ${link(c)}>${esc(c.n)} 이야기</button>`:'')}${rd(o)}`}
+ else{const c=inCon(o);h=`<h2>${esc(o.n)}</h2><p class="sub">${esc([o.id==='SgrA'?'':o.id,o.la,o.ty].filter(Boolean).join(' · '))}</p><p>${esc(o.txt)}</p><div class="big">${tile('지구에서 거리',num(o.ly)+'광년','빛이 떠난 지 약 '+num(o.ly)+'년')}${tile('보이는 밝기',o.mag==null?'안 보임':o.mag.toFixed(1)+'등급',o.mag==null?'먼지에 가려져 있음':magW(o.mag+1))}${posTiles(o)}</div>${acts(o,c?`<button ${link(c)}>${esc(c.n)} 이야기</button>`:'')}${rd(o)}`}
+ $('info').innerHTML=h;open('sInfo')};
+const moonName=()=>{const p=Astronomy.MoonPhase(now());return p<8||p>352?'삭':p<82?'초승달':p<98?'상현달':p<172?'차오르는 달':p<188?'보름달':p<262?'기우는 달':p<278?'하현달':'그믐달'};
+const select=(o,go)=>{sel=o;show(o);if(go)aim(o)};
+const aim=o=>{const e=mv(M,o.v);if(e[2]<0&&!opt.under){opt.under=true;opts();toast(`${o.n}: 지금은 땅 아래에 있어 땅을 비쳐 보이게 했습니다`)}
+ const f=o.k==='con'?52:o.k==='ast'?(o.id==='dipper'?44:o.id==='teapot'?28:78):null;if(sensor){open(null);if(f)fov=Math.max(f,50);return}
+ const[a,z]=altaz(e),shift=innerWidth<760&&innerHeight>innerWidth?(f||fov)*.17:0;fly={t:performance.now(),z0:az,a0:al,f0:fov,z1:az+((z-az+540)%360+360)%360-180,a1:Math.max(-89,Math.min(89,a-shift)),f1:f||Math.min(fov,60)}};
+
+/* 시트 */
+const SH=['sQuiz','sInfo','sFind','sTime','sOpt','sHelp'];
+const open=id=>{for(const s of SH)$(s).hidden=s!==id;if(id){$(id).scrollTop=0}$('bot').hidden=!!qz||(!!id&&innerWidth<760);$('zoom').hidden=!!id&&innerWidth<760};
+document.querySelectorAll('.x').forEach(b=>b.onclick=()=>{open(null);if(b.parentNode.id==='sInfo'&&!sensor)sel=null});
+let tt;const toast=(m,ms=4200)=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,ms)};
+$('info').onclick=e=>{const g=e.target.closest('[data-go]'),a=e.target.closest('[data-a]');if(g)select(links[+g.dataset.go],true);else if(a?.dataset.a==='aim')aim(sel);else if(a?.dataset.a==='cal'){open(null);calib()}};
+
+/* 찾기 */
+let index=[];const nz=s=>s.toLowerCase().replace(/[\s·’'()]/g,'');
+const find=()=>{const q=nz($('q').value);links=[];let r;if(!q){$('fh').textContent='지금 잘 보이는 별자리';r=[...bodies.filter(b=>b.mag<2&&b.id!=='Sun'&&mv(M,b.v)[2]>.12),...cons.filter(c=>c.rank<3&&mv(M,c.v)[2]>.35).sort((a,b)=>a.rank-b.rank||mv(M,b.v)[2]-mv(M,a.v)[2])]}
+ else{r=index.filter(x=>x[0].some(n=>n.includes(q))).sort((a,b)=>(b[0].some(n=>n.startsWith(q))-a[0].some(n=>n.startsWith(q)))||a[2]-b[2]).slice(0,40).map(x=>x[1]());$('fh').textContent=r.length?`찾은 것 ${r.length}${r.length===40?'개 이상':'개'}`:'찾는 이름이 없습니다'}
+ $('fl').innerHTML=r.map(o=>{const[a,z]=altaz(mv(M,o.v));return`<button class="li" ${link(o)}><span><b>${esc(o.n)}</b><small>${o.k==='con'?'별자리':o.k==='ast'?'별무리':o.k==='star'?`별 · ${o.mag.toFixed(1)}등급`:o.k==='dso'?esc(o.ty):'태양계'}</small></span><small>${a>0?`${dir(z)}쪽 ${Math.round(a)}°`:'땅 아래'}</small></button>`}).join('')};
+$('q').oninput=find;$('fl').onclick=e=>{const g=e.target.closest('[data-go]');if(g){const o=links[+g.dataset.go];$('q').blur();select(o,true)}};
+$('bFind').onclick=()=>{open('sFind');find()};$('bOpt').onclick=()=>open('sOpt');
+
+/* 설정 */
+const opts=()=>{$('opts').innerHTML=OPT.map(o=>`<label class="sw" for="o-${o[0]}"><span>${o[1]}${o[3]?`<small>${o[3]}</small>`:''}</span><input type="checkbox" role="switch" id="o-${o[0]}" ${opt[o[0]]?'checked':''}></label>`).join('');$('red').hidden=!opt.red};
+$('opts').onchange=e=>{opt[e.target.id.slice(2)]=e.target.checked;mem.set('opt',opt);$('red').hidden=!opt.red};opts();
+
+/* 시간·위치 */
+let base=0;const two=n=>String(n).padStart(2,'0');
+const stamp=()=>{const t=now(),live=Math.abs(off)<1500;$('wName').textContent=loc.n;const s=bodies[0]?altaz(mv(M,bodies[0].v))[0]:-30;$('wTime').textContent=t.toLocaleString('ko',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})+(live?'':' (옮긴 시각)')+(s>-.8?' · 실제로는 낮':s>-12?' · 노을 질 무렵 밝기':'');if(!$('sTime').hidden)$('tNow').textContent=t.toLocaleString('ko',{dateStyle:'full',timeStyle:'short'})};
+const setD=()=>{const t=now();$('td').value=`${t.getFullYear()}-${two(t.getMonth()+1)}-${two(t.getDate())}T${two(t.getHours())}:${two(t.getMinutes())}`};
+const jump=o=>{off=o;base=o;$('tr').value=0;setD();sky();calcBodies();stamp()};
+const setPlay=v=>{rate=v;$('play').setAttribute('aria-pressed',!!v);if(!v){base=off;$('tr').value=0;setD()}};
+$('where').onclick=()=>{if(Q())return toast('문제를 푸는 동안에는 위치와 시각이 고정됩니다');open('sTime');setD();stamp()};
+$('tr').oninput=e=>{if(rate)setPlay(0);off=base+e.target.value*60000;setD();stamp()};
+$('tc').onclick=e=>{const k=e.target.dataset.t;if(!k)return;if(k==='play')return setPlay(rate?0:900);if(rate)setPlay(0);if(k==='now')jump(0);else if(k==='21'){const d=now();d.setHours(21,0,0,0);jump(d-Date.now())}else jump(off+k*864e5)};
+$('td').onchange=e=>{const d=new Date(e.target.value);if(!isNaN(d)&&d.getFullYear()>1000&&d.getFullYear()<4000){if(rate)setPlay(0);jump(d-Date.now())}};
+$('city').innerHTML='<option value="">직접 입력</option>'+CITY.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('');
+const setLoc=(n,a,o)=>{loc={n,la:a,lo:o};obs=new Astronomy.Observer(a,o,0);mem.set('loc',loc);locUI();sky();calcBodies();stamp()};
+const locUI=()=>{$('la').value=loc.la;$('lo').value=loc.lo;const i=CITY.findIndex(c=>c[0]===loc.n);$('city').value=i<0?'':i};
+const gps=quiet=>{if(!navigator.geolocation){if(!quiet)toast('이 브라우저에서는 위치를 쓸 수 없습니다');return}navigator.geolocation.getCurrentPosition(p=>{setLoc('내 위치',+p.coords.latitude.toFixed(2),+p.coords.longitude.toFixed(2));if(Q()&&qz.i===0&&!qz.h){qz.list=makeList(qz.lv,qz.cat);ask()}else toast('내 위치의 하늘로 바꿨습니다')},()=>{if(!quiet)toast('위치를 받지 못했습니다. 브라우저의 위치 권한을 확인하거나 도시를 골라 주세요')},{timeout:15000,maximumAge:600000})};
+const firstGps=()=>{if(!askedGps&&mem.get('loc',null)===null){askedGps=true;gps(true)}};
+$('gps').onclick=()=>gps(false);
+$('city').onchange=e=>{const c=CITY[e.target.value];if(c&&e.target.value!=='')setLoc(...c)};
+$('la').onchange=$('lo').onchange=()=>{const a=parseFloat($('la').value),o=parseFloat($('lo').value);if(a>=-90&&a<=90&&o>=-180&&o<=180)setLoc('직접 정한 곳',a,o);else locUI()};locUI();
+
+/* 손가락 */
+const pts=new Map;let moved=0,pinch=0,down=0,vel=[0,0];
+const turn=(dx,dy)=>{if(sensor){yaw=(yaw-dx/S/D)%360;manual=true;return}az=(az-dx/S/D/Math.max(.2,Math.cos(al*D))+360)%360;al=Math.max(-89,Math.min(89,al+dy/S/D))};
+const zoomBy=k=>{fly=null;fov=Math.max(2,Math.min(125,fov*k))};
+cv.onpointerdown=e=>{try{cv.setPointerCapture(e.pointerId)}catch{}pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1){moved=0;down=performance.now();fly=null;vel=[0,0]}if(pts.size===2){const[a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);moved=99}};
+cv.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;if(pts.size===1){moved+=Math.hypot(dx,dy);if(moved>6){turn(dx,dy);vel=[dx,dy]}}else if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch&&d)zoomBy(pinch/d);pinch=d}};
+cv.onpointerup=cv.onpointercancel=e=>{if(!pts.delete(e.pointerId))return;if(e.type==='pointerup'&&moved<=6&&performance.now()-down<600){vel=[0,0];if(Q()){if(!sensor){const[a,z]=altaz(unproj(e.clientX,e.clientY));fly={t:performance.now(),z0:az,a0:al,f0:fov,z1:az+((z-az+540)%360+360)%360-180,a1:Math.max(-89,Math.min(89,a)),f1:fov}}return}const o=pick(e.clientX,e.clientY);if(o)select(o);else{open(null);sel=null}}};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(e.deltaY*.0012))},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+$('zi').onclick=()=>{fly={t:performance.now(),z0:az,a0:al,f0:fov,z1:az,a1:al,f1:Math.max(2,fov/1.6)}};$('zo').onclick=()=>{fly={t:performance.now(),z0:az,a0:al,f0:fov,z1:az,a1:al,f1:Math.min(125,fov*1.6)}};
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const k={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];if(k){fly=null;turn(...k)}else if(e.key==='+'||e.key==='=')zoomBy(.85);else if(e.key==='-')zoomBy(1.18);else if(e.key==='Escape'&&document.body.classList.contains('open'))menu(false);else if(e.key==='Escape'&&!qz){open(null);sel=null}});
+
+/* 센서 */
+let yaw=0,manual=false,raw=null,sm=null,gotAbs=false,gotAny=0,head=null,askedGps=false;
+const decl=()=>{const x=(loc.lo+180)/10,y=Math.min(17.999,(loc.la+90)/10),i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,at=(a,b)=>DECL[b*36+a%36],mix=(a,b,t)=>a+(((b-a+540)%360)-180)*t;return mix(mix(at(i,j),at(i+1,j),f),mix(at(i,j+1),at(i+1,j+1),f),g)};
+const onOri=(e,abs)=>{if(e.beta==null||e.gamma==null)return;if(gotAbs&&!abs)return;if(abs&&!gotAbs){gotAbs=true;sm=null}gotAny++;
+ const a=(e.alpha||0)*D,b=e.beta*D,g=e.gamma*D,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+ const X=[ca*cg-sa*sb*sg,sa*cg+ca*sb*sg,-cb*sg],Y=[-sa*cb,ca*cb,sb],Z=[ca*sg+sa*sb*cg,sa*sg-ca*sb*cg,cb*cg];
+ const o=(screen.orientation?.angle??window.orientation??0)*D,co=Math.cos(o),so=Math.sin(o),r=X.map((x,i)=>x*co-Y[i]*so),u=X.map((x,i)=>x*so+Y[i]*co),f=Z.map(z=>-z);
+ if(e.webkitCompassHeading!=null&&e.webkitCompassHeading>=0&&!(e.webkitCompassAccuracy<0)){const flat=Math.hypot(Y[0],Y[1]),ok=flat>.5&&Z[2]>.1;if(ok||head===null){const v=ok?Y:f,m=e.webkitCompassHeading-Math.atan2(v[0],v[1])/D,d=((m-(head??m)+540)%360+360)%360-180;head=head===null?m:head+d*(ok?.08:1);if(!ok)rough=true;else rough=false}}
+ raw=[r,u,f]};
+let rough=false;
+const camSensor=()=>{if(!raw)return null;if(!sm)sm=raw.map(v=>[...v]);else{const d=Math.acos(Math.max(-1,Math.min(1,dot(sm[2],raw[2])))),k=Math.min(.6,.07+d*3);sm=sm.map((v,i)=>v.map((x,j)=>x+(raw[i][j]-x)*k))}
+ const f=norm(sm[2]),r=norm(sm[0].map((x,i)=>x-f[i]*dot(sm[0],f))),u=cross(r,f);sm=[r,u,f];const y=(yaw+(gotAbs||head!==null?decl():0)+(gotAbs?0:head||0))*D,c=Math.cos(y),s=Math.sin(y);return[r,u,f].map(v=>[v[0]*c+v[1]*s,-v[0]*s+v[1]*c,v[2]])};
+const oa=e=>onOri(e,true),or=e=>onOri(e,e.absolute===true);
+const listen=v=>{const f=v?addEventListener:removeEventListener;f('deviceorientationabsolute',oa);f('deviceorientation',or)};
+const btn=()=>{$('qsen').textContent=sensor?'손가락으로':'센서 켜기';$('go').classList.toggle('on',sensor);$('go').lastElementChild.textContent=sensor?'손가락으로 둘러보기':'폰을 하늘로 향해 보기'};
+const noSensor=()=>{listen(false);sensor=false;btn();if(qz){firstGps();toast('움직임 센서를 받지 못해 손가락으로 밀어서 찾습니다');return}const pc=!matchMedia('(pointer:coarse)').matches;
+ $('help').innerHTML=`<h2>${pc?'움직임 센서가 없습니다':'움직임 센서를 받지 못했습니다'}</h2><p style="margin-top:10px">${pc?'컴퓨터에는 움직임 센서가 없습니다. 휴대폰의 Safari나 Chrome에서 이 주소를 열면 폰을 움직이는 대로 하늘이 따라옵니다.':'동작 센서가 허용되지 않았거나, 카카오톡 같은 앱 안의 화면에서 열렸습니다. 아래 순서로 다시 열어 주세요.'}</p><code id="lk">${esc(LINK)}</code><div class="acts"><button class="pri" id="cp">주소 복사</button></div><ol style="margin-top:12px"><li>https로 시작하는 이 주소를 Safari나 Chrome에서 직접 엽니다.</li><li>‘폰을 하늘로 향해 보기’를 누르고 동작 센서를 허용합니다.</li><li>전에 거부했다면 브라우저를 완전히 닫았다가 다시 열거나, 사이트 설정에서 동작 센서를 허용해 주세요.</li></ol><p class="sub" style="margin-top:12px">지금 화면에서도 손가락으로 밀어 하늘을 둘러볼 수 있습니다.</p>`;
+ $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(LINK);$('cp').textContent='복사했습니다'}catch{$('cp').textContent='주소를 길게 눌러 복사하세요'}};open('sHelp')};
+const stopS=()=>{listen(false);if(cam){const[a,z]=altaz(cam[2]);az=z;al=Math.max(-89,Math.min(89,a))}sensor=false;btn()};
+$('go').onclick=async()=>{if(sensor)return stopS();
+ try{const C=window.DeviceOrientationEvent,Mo=window.DeviceMotionEvent;
+  const ask=C?.requestPermission?C:Mo?.requestPermission?Mo:null;if(ask){const r=await ask.requestPermission();if(r!=='granted')return noSensor()}}catch{return noSensor()}
+ gotAny=0;gotAbs=false;raw=sm=null;head=null;yaw=0;manual=false;listen(true);sensor=true;btn();
+ setTimeout(()=>{if(!sensor)return;if(!gotAny)return noSensor();firstGps();fov=Math.min(fov,70);const north=gotAbs||head!==null;
+  toast(north?(rough?'폰을 잠깐 바닥과 나란히 눕혔다가 하늘로 올리면 방향이 더 정확해집니다':'하늘로 올려 보세요. 어긋나면 옆으로 밀어 맞출 수 있습니다'):'나침반 값이 없습니다. 달이나 밝은 별이 겹치도록 화면을 옆으로 밀어 맞춰 주세요',6500)},1400)};
+
+/* ===== 찾기 문제 =====
+   폰의 위치·시각으로 지금 떠 있는 것만 출제하고, 힌트는 폰이 향한 방향에 맞춰 바뀝니다.
+   점수 = 100 - 3 × 연 힌트 수 (33단계까지 열면 1점) */
+const HMAX=33,pts0=h=>100-3*h,ROUND=10;
+let rec=Object.assign({total:0,best:0,right:0,found:[]},mem.get('quiz',{})),lastIds=mem.get('quizLast',[]);
+const josa=(n,a,b)=>{const c=n.replace(/[^가-힣]/g,'').slice(-1).charCodeAt(0);return n+((c-44032)%28?a:b)};
+const cho=n=>[...n.replace(/\(.*\)/,'').trim()].map(c=>{const k=c.charCodeAt(0)-44032;return k>=0&&k<11172?'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[k/588|0]:c}).join('');
+const sep=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(a,b))))/D;
+const sents=t=>(t||'').split('. ').filter(Boolean).map(x=>x.replace(/\.$/,'')+'.');
+const members=o=>o.k==='con'?stars.map((s,i)=>i).filter(i=>stars[i][7]===o.id):[...new Set(o.H)].map(h=>byHip[h]).sort((a,b)=>stars[a][2]-stars[b][2]);
+const color=s=>(TY[s[10][0]]||'흰색').replace(/ \(.*/,'');
+const CAT=[['all','전체'],['con','별자리'],['star','유명한 별'],['dso','은하·성단·성운'],['body','태양계']];
+const makeList=(lv,cat='all')=>{sky();calcBodies();const up=(v,m)=>altaz(mv(M,v))[0]>m,g={con:[],star:[],dso:[],body:[]};
+ for(const c of cons)if(c.rank<=lv&&up(c.v,20)&&c.L.flat().filter(v=>up(v,5)).length>=c.L.flat().length*.8)g.con.push(c);
+ for(const a of asts)if(a.V.every(v=>up(v,8)))g.con.push(a);
+ const lm=[0,1.4,1.7,2.6][lv];stars.forEach((s,i)=>{if(s[8]&&(s[2]<=lm||s[9]==='Polaris'||(lv>1&&ST.star[s[9]]))&&up(SV3[i],12))g.star.push(starObj(i))});
+ for(const d of dsos)if((d.mag??6)<=[0,4.1,6.3,99][lv]&&up(d.v,12))g.dso.push(d);
+ // 태양은 눈이 다칠 수 있어 내지 않음. 실제로 해가 떠 있을 때는 해 가까이 있는 천체도 뺌
+ const sun=bodies[0],day=Math.abs(off)<1500&&mv(M,sun.v)[2]>0;for(const b of bodies)if(b.id!=='Sun'&&b.mag<[0,1.6,6.2,99][lv]&&up(b.v,8)&&!(day&&sep(b.v,sun.v)<25))g.body.push(b);
+ const key=o=>o.k+o.id,mix=l=>l.map(o=>[Math.random()+(lastIds.includes(key(o))?1:0),o]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ const L4=(cat==='all'?['con','star','dso','body']:[cat]).map(k=>mix(g[k])),out=[];while(out.length<ROUND&&L4.some(l=>l.length))for(const l of L4)if(l.length&&out.length<ROUND)out.push(l.shift());return out};
+const makeHints=o=>{const H=[],[a,z]=altaz(mv(M,o.v)),rs=riseSet(o),yr=now().getFullYear(),home=o.k==='con'?null:o.k==='star'?conBy(o.s[7]):inCon(o);
+ const txt=o.k==='con'?(ST.con[o.id]||[]).join(' '):o.k==='star'?ST.star[o.s[9]]||'':o.k==='ast'?o.txt+' '+(o.ko||''):o.txt,S1=sents(txt);
+ /* 1~11: 특징과 이야기 */
+ if(o.k==='con'||o.k==='ast'){const m=members(o),b=stars[m[0]],bn=b[8]||(b[6]?b[6]+'별':'이름 없는 별'),all=(o.k==='con'?o.L.flat():o.V);let w=0;for(const p of all)for(const q of all)w=Math.max(w,sep(p,q));
+  H.push(`저녁 9시 무렵 가장 높이 뜨는 때는 ${season(o.ra)}월입니다.`,o.k==='con'?`3등급보다 밝은 별이 ${m.filter(i=>stars[i][2]<3).length}개 있습니다.`:`별 ${m.length}개로 이루어집니다.`,`끝에서 끝까지 약 ${Math.round(w)}°입니다. 팔을 뻗은 주먹 ${Math.max(1,Math.round(w/10))}개쯤의 크기입니다.`,`가장 밝은 별은 ${b[2].toFixed(1)}등급입니다. ${magW(b[2])}.`,`가장 밝은 별은 ${color(b)}으로 빛납니다.`,b[4]?`가장 밝은 별까지는 약 ${num(b[4])}광년입니다.`:'가장 밝은 별은 거리를 재기 어려울 만큼 멉니다.',S1[0]||'신화가 없는 별자리입니다.',S1[1]||`학명은 ${o.la}입니다.`,S1[2]||(m[1]!=null?`두 번째로 밝은 별은 ${stars[m[1]][2].toFixed(1)}등급이고 ${color(stars[m[1]])}입니다.`:'밝은 별이 거의 없습니다.'),`가장 밝은 별 이름의 초성은 ${cho(bn)}입니다.`,`가장 밝은 별은 ${bn}입니다.`)}
+ else if(o.k==='star'){const s=o.s,up=stars.filter((q,i)=>q[2]<s[2]&&mv(M,SV3[i])[2]>0).length+1,rk=members(home).indexOf(o.id)+1,y=yr-Math.round(s[4]);
+  H.push(`${s[2].toFixed(1)}등급의 별입니다. ${magW(s[2])}.`,`${color(s)}으로 빛납니다.`,s[4]?`약 ${num(s[4])}광년 떨어져 있습니다.`:'거리를 재기 어려울 만큼 멉니다.',s[4]?`지금 보이는 빛은 ${y>0?y+'년쯤':'기원전 '+(1-y)+'년쯤'}${era(y)?'('+era(y)+')':''}에 떠났습니다.`:'아주 멀리서도 보일 만큼 밝은 별입니다.',`지금 이곳에 떠 있는 별 가운데 ${up===1?'가장':up+'번째로'} 밝습니다.`,`저녁 9시 무렵 가장 높이 뜨는 때는 ${season(o.ra)}월입니다.`,S1[0]||`국제 이름은 ${s[9]}입니다.`,S1[1]||`별자리 안에서의 이름은 ${s[6]||'따로 없습니다. 번호로 부르는 별'}${s[6]?'별':''}입니다.`,`속한 별자리에서 ${rk===1?'가장':rk+'번째로'} 밝은 별입니다.`,`속한 별자리의 초성은 ${cho(home.n)}입니다.`,`${home.n}에 있습니다.`)}
+ else if(o.k==='dso'){const out=/은하$/.test(o.ty)||o.ty==='위성은하',nr=stars.slice(0,300).map((s,i)=>s[8]?[sep(SV3[i],o.v),s[8]]:null).filter(Boolean).sort((a,b)=>a[0]-b[0])[0];H.push(`${josa(o.ty,'이','가')} 답입니다. 별 하나가 아니라 ${o.ty.includes('은하')?'수많은 별이 모인 곳':o.ty.includes('성단')?'함께 태어난 별들의 무리':'가스와 먼지의 구름'}입니다.`,`약 ${num(o.ly)}광년 떨어져 있습니다.`,out?'우리은하 바깥에 있습니다.':'우리은하 안에 있습니다.',o.mag==null?'맨눈으로는 보이지 않습니다.':`전체 밝기는 ${o.mag.toFixed(1)}등급입니다.`,o.mag==null?'먼지에 가려 전파와 적외선으로 관측합니다.':o.mag<4.5?'어두운 곳에서는 맨눈에도 뿌옇게 보입니다.':'실제로 보려면 쌍안경이나 망원경이 필요합니다.',`저녁 9시 무렵 가장 높이 뜨는 때는 ${season(o.ra)}월입니다.`,S1[0],S1[1]||`${o.la}라고도 부릅니다.`,`가장 가까운 밝은 별은 ${nr[1]}입니다. 약 ${Math.max(1,Math.round(nr[0]))}° 떨어져 있습니다.`,`${home?`속한 별자리의 초성은 ${cho(home.n)}입니다.`:'은하수 근처를 살펴보세요.'}`,`${home?.n||'은하수 근처'}에 있습니다.`)}
+ else{const lm=o.au*8.3168;H.push('별이 아니라 태양계의 천체입니다. 거의 반짝이지 않습니다.',`${o.mag.toFixed(1)}등급입니다. ${magW(o.mag)}.`,`지구에서 약 ${num(o.au*149597870.7)} km 떨어져 있습니다.`,`빛으로 ${lm<1?Math.round(lm*60)+'초':Math.round(lm)+'분'} 걸리는 거리입니다.`,`밝은 면이 ${Math.round(o.ph*100)}% 보입니다.`,'황도, 곧 태양이 지나는 길 근처에 있습니다.',S1[0]||'스스로 빛나지 않고 햇빛을 반사합니다.',S1[1]||'스스로 빛나지 않고 햇빛을 반사합니다.',S1[2]||'별자리 사이를 조금씩 옮겨 다닙니다.',`지금 있는 별자리의 초성은 ${cho(home?.n||'')}입니다.`,`지금 ${home?.n||'황도 별자리'} 안에 있습니다.`)}
+ /* 12~22: 이 폰의 위치와 시각으로 계산한 방향 */
+ const mem2=new Set(o.k==='con'||o.k==='ast'?members(o):o.k==='star'?[o.id]:[]);let ref=null;for(const q of[...bodies.filter(b=>b.mag<1&&b.id!=='Sun'&&b.id!==o.id),...stars.slice(0,22).map((s,i)=>mem2.has(i)?null:starObj(i)).filter(Boolean)])if(mv(M,q.v)[2]>.1){const d=sep(q.v,o.v);if(!ref||d<ref.d)ref={d,n:q.n}}
+ const near=cons.filter(c=>c!==o&&c!==home&&c.rank<3&&mv(M,c.v)[2]>.1).sort((p,q)=>sep(p.v,o.v)-sep(q.v,o.v))[0]||home||cons[0];
+ H.push(`지금 ${z<180?'동쪽':'서쪽'} 절반의 하늘에 있습니다.`,a>45?'올려다보는 높은 하늘에 있습니다. 고도 45°보다 위입니다.':'비교적 낮은 하늘에 있습니다. 고도 45°보다 아래입니다.',`${z>90&&z<270?'남쪽':'북쪽'} 절반의 하늘에 있습니다.`,z<180?'지금 점점 높아지고 있습니다.':'지금 점점 낮아지고 있습니다.',rs.st===1?`${loc.n}에서는 하루 종일 지지 않습니다.`:`${loc.n}에서 ${hm(rs.s)}에 집니다.`,rs.t?`${loc.n}에서 다음번 가장 높이 뜨는 시각은 ${hm(rs.t)}입니다.`:'오늘 이곳에서 볼 수 있습니다.',`지평선에서 팔을 뻗은 주먹 ${Math.max(1,Math.round(a/10))}개 높이입니다.`,`${['북','북동','동','남동','남','남서','서','북서'][Math.round(z/45)%8]}쪽 하늘에 있습니다.`,ref?`${ref.n}에서 약 ${Math.round(ref.d)}° 떨어져 있습니다.`:`${dir(z)}쪽입니다.`,`정확한 방향은 ${dir(z)}쪽입니다.`,`방위 ${Math.round(z)}°, 고도 ${Math.round(a)}°입니다. 아래 숫자를 여기에 맞춰 보세요.`);
+ /* 23~33: 지금 폰이 향한 곳을 기준으로 바뀌는 안내 */
+ const rel=()=>{const[A,Z]=altaz(mv(M,o.v)),[ca,cz]=altaz(cam[2]);return{x:((Z-cz+540)%360)-180,y:A-ca,d:sep(mv(M,o.v),cam[2])}};
+ H.push(()=>{const p=rel();return Math.abs(p.x)<6?'좌우는 거의 맞았습니다.':`지금 향한 곳에서 ${p.x>0?'오른쪽':'왼쪽'}으로 돌리세요.`},()=>{const p=rel();return Math.abs(p.y)<6?'높이는 거의 맞았습니다.':`지금보다 ${p.y>0?'위로':'아래로'} 향하세요.`},()=>`화면 가운데에서 약 ${Math.round(rel().d/5)*5}° 떨어져 있습니다.`,()=>{const d=rel().d;return(d<8?'아주 뜨겁습니다!':d<20?'뜨겁습니다.':d<45?'따뜻합니다.':d<80?'미지근합니다.':'차갑습니다.')+' 막대가 가득 찰수록 가깝습니다.'},`가까운 별자리는 ${near.n}입니다.`,`하늘에 ${near.n} 이름을 띄웠습니다. 거기서 약 ${Math.round(sep(near.v,o.v))}° 떨어져 있습니다.`,'같은 높이를 잇는 가로 점선을 그렸습니다. 이 선 위에 있습니다.','방향을 가리키는 세로 점선도 그렸습니다. 두 선이 만나는 곳입니다.','화살표가 가리키는 쪽으로 가세요.','큰 동그라미 안에 있습니다.','정답을 하늘에 표시했습니다. 화면 가운데에 놓고 정답 확인을 누르세요.');
+ qz.near=near;return H};
+const isRight=o=>{const f=cam[2],e=mv(M,o.v),d=sep(e,f);if(o.k==='star'||o.k==='body'||o.k==='dso')return d<Math.max(3,Math.min(5,fov*.07));
+ const P=(o.k==='con'?o.L.flat():o.V).map(v=>mv(M,v));if(P.some(p=>sep(p,f)<3))return true;if(o.k==='con'){const v=mv(tr(M),f);try{return Astronomy.Constellation(((Math.atan2(v[1],v[0])/D+360)%360)/15,Math.asin(v[2])/D).symbol===o.id}catch{return false}}
+ return d<Math.max(...P.map(p=>sep(p,e)))*.75};
+const drawHint=strokeCon=>{const o=qz.o,e=mv(M,o.v),c=mv(cam,e),h=qz.h;if(h>=28){const p=pe(qz.near.e);if(p)put(qz.near.n,p[0],p[1],F.c,'#a9d8c4',1,'c',1)}
+ L.strokeStyle='#ffc9a0';L.lineWidth=1.4;L.globalAlpha=.8;L.setLineDash([6,7]);const[a,z]=altaz(e);
+ if(h>=29){const q=[];for(let i=0;i<=360;i+=4)q.push(enu(i,a));L.beginPath();poly(q);L.stroke()}
+ if(h>=30){const q=[];for(let i=0;i<=90;i+=4)q.push(enu(z,i));L.beginPath();poly(q);L.stroke()}
+ if(h>=32){const u=norm(cross(e,Math.abs(e[2])>.9?[1,0,0]:[0,0,1])),w=cross(e,u),q=[];for(let i=0;i<=360;i+=8){const k=Math.sin(13*D);q.push([0,1,2].map(j=>e[j]*Math.cos(13*D)+k*(u[j]*Math.cos(i*D)+w[j]*Math.sin(i*D))))}L.beginPath();poly(q);L.stroke()}
+ L.setLineDash([]);L.globalAlpha=1;
+ if(h>=33){if(o.k==='con')strokeCon(o,2.2,'#ff8468',1);else if(o.k==='ast'){L.beginPath();for(let i=1;i<o.V.length;i++)seg(mv(M,o.V[i-1]),mv(M,o.V[i]),5);L.strokeStyle='#ff8468';L.lineWidth=2.2;L.stroke()}else{const p=c[2]>-.6&&proj(c);if(p){L.strokeStyle='#ff8468';L.lineWidth=2.2;L.beginPath();L.arc(p[0],p[1],18,0,7);L.stroke()}}}
+ if(h>=31&&sep(e,cam[2])>7)arrow(c,Math.round(sep(e,cam[2]))+'°')};
+let buzz=0;const vib=p=>{try{navigator.vibrate?.(p)}catch{}};
+const hintTxt=i=>{const x=qz.H[i];return typeof x==='function'?x():x};
+const tickQ=(z,a)=>{const e=$('qd');if(!e)return;e.textContent=`지금 ${dir(z)}쪽 ${Math.round(z)}° · 고도 ${Math.round(a)}°`;if(qz.h>22&&qz.h<27)$('qt').textContent=hintTxt(qz.h-1);
+ if(qz.h>=26){const d=sep(mv(M,qz.o.v),cam[2]),k=Math.max(.03,1-d/100);$('qb').hidden=false;const b=$('qb').firstElementChild;b.style.width=k*100+'%';b.style.background=d<8?'#ff5a3c':d<20?'#ff8468':d<45?'#ffc9a0':'#6fa9c9';const t=performance.now();if(sensor&&d<35&&t>buzz){vib(d<8?40:18);buzz=t+Math.max(280,d*40)}}};
+const card=()=>{const h=qz.h;$('qn').textContent=`문제 ${qz.i+1} / ${qz.list.length} · ${qz.score}점`;const was=$('qdet')?.open;
+ $('qc').innerHTML=`<h2 id="qq">${esc(josa(qz.o.n,'을','를'))} 찾아라</h2><div id="qw">지금 맞히면 ${pts0(h)}점 <span style="color:var(--dim)">· <span id="qd"></span></span></div><div id="qb" hidden><i></i></div>${h?`<div id="qh"><small>힌트 ${h} / ${HMAX} · ${h<12?'특징과 이야기':h<23?'내 폰의 위치와 시각':'폰이 향한 곳 기준 안내'}</small><span id="qt">${esc(hintTxt(h-1))}</span></div>${h>1?`<details id="qdet" ${was?'open':''}><summary style="font-size:14px;color:var(--dim);min-height:32px;cursor:pointer">지난 힌트 보기</summary><ol id="ql">${qz.H.slice(0,h-1).map((_,i)=>`<li>${esc(hintTxt(i))}</li>`).join('')}</ol></details>`:''}`:''}
+ <div class="acts"><button class="pri" data-q="ok">정답 확인</button>${h<HMAX?`<button data-q="h1">힌트 −3점</button>${h+5<=HMAX?'<button data-q="h5">힌트 5개</button>':''}`:''}<button data-q="skip">넘기기</button></div>`};
+const ask=()=>{sel=null;qz.done=false;qz.o=qz.list[qz.i];qz.h=0;sky();qz.H=makeHints(qz.o);if(!sensor){if(cam&&sep(mv(M,qz.o.v),cam[2])<35)az=(az+110)%360;al=Math.max(20,Math.min(60,al));fov=Math.max(fov,70)}card();$('card').scrollTop=0};
+const addHint=n=>{qz.h=Math.min(HMAX,qz.h+n);card();$('card').scrollTop=0};
+const answer=()=>{if(isRight(qz.o))return finish(true);vib([60,60,60]);const v=mv(tr(M),cam[2]),c=inCon({ra:(Math.atan2(v[1],v[0])/D+360)%360,de:Math.asin(v[2])/D});const more=qz.h<HMAX;toast(`아닙니다. 화면 가운데는 ${cam[2][2]<0?'땅 아래':c?c.n+' 쪽':'다른 곳'}입니다.${more?' 힌트 한 단계를 엽니다.':''}`);if(more)addHint(1)};
+const finish=ok=>{const o=qz.o,p=ok?pts0(qz.h):0;qz.done=true;qz.score+=p;qz.log.push([o,p,qz.h]);sel=o;lastIds=[o.k+o.id,...lastIds].slice(0,30);mem.set('quizLast',lastIds);
+ if(ok){vib([40,40,120]);rec.total+=p;rec.right++;const k=o.k+o.id;if(!rec.found.includes(k))rec.found.push(k);mem.set('quiz',rec)}
+ $('qn').textContent=`문제 ${qz.i+1} / ${qz.list.length} · ${qz.score}점`;const t=sents(o.k==='con'?ST.con[o.id]?.[0]:o.k==='star'?ST.star[o.s[9]]||'':o.txt).slice(0,2).join(' ');
+ $('qc').innerHTML=`<h2 id="qq">${ok?`맞았습니다! ${esc(o.n)}`:`정답은 ${esc(o.n)}`}</h2>${ok?`<div class="pt">+${p}점</div><div id="qw">${qz.h?`힌트 ${qz.h}단계를 열었습니다`:'힌트 없이 찾았습니다'}</div>`:'<div id="qw">화살표를 따라가면 볼 수 있습니다</div>'}<p style="margin:8px 0 0;font-size:15px">${esc(t)}</p><div class="acts"><button class="pri" data-q="next">${qz.i+1<qz.list.length?'다음 문제':'결과 보기'}</button><button data-q="info">자세히 보기</button></div>`;$('card').scrollTop=0;if(!ok&&!sensor)aim(o)};
+const cnt=k=>rec.found.filter(x=>x.startsWith(k)).length,foundCon=()=>`별자리 ${cnt('con')}/88, 별 ${cnt('star')}, 은하·성단·성운 ${cnt('dso')}/${dsos.length}, 태양계 ${cnt('body')}/${PL.length-1}`;
+const endQ=()=>{const z=qz;qz=null;sel=null;$('card').hidden=true;document.body.classList.remove('inq');btn();const isBest=z.score>rec.best;if(isBest){rec.best=z.score;mem.set('quiz',rec)}
+ if(!z.log.length)return open(null);$('qs').innerHTML=`<h2>이번 점수</h2><div class="pt">${z.score}점</div><p class="sub">${z.log.filter(l=>l[1]).length}개 맞힘 · ${isBest?'최고 기록을 새로 세웠습니다':'최고 '+rec.best+'점'} · 지금까지 찾은 것: ${foundCon()}</p>${z.log.map(([o,p,h])=>`<div class="li"><span><b>${esc(o.n)}</b><small>${p?(h?`힌트 ${h}단계`:'힌트 없이'):'넘김'}</small></span><small>${p}점</small></div>`).join('')}<div class="acts"><button class="pri" data-s="again">다시 풀기</button><button data-s="close">하늘 보기</button></div>`;open('sQuiz')};
+let lvl=mem.get('quizLv',1),cat=mem.get('quizCat','all'),when='now';const isDay=()=>Astronomy.Horizon(new Date,obs,...(e=>[e.ra,e.dec])(Astronomy.Equator('Sun',new Date,obs,true,true))).altitude>-8;
+const LV=[,['쉬움','밝고 유명한 것만 나옵니다. 별자리 선과 은하·성단 표시가 보입니다'],['보통','덜 밝은 것까지 나옵니다. 별자리 선과 은하·성단 표시가 보입니다'],['어려움','희미한 것까지 나옵니다. 선과 표시가 없습니다']];
+const startSheet=()=>{const touch=matchMedia('(pointer:coarse)').matches;$('qs').innerHTML=`<h2>찾기 문제</h2><p class="sub">찾아서 화면 가운데 표시에 놓고 정답 확인을 누르세요.</p><h3>무엇을 찾을까요</h3><div class="chips">${CAT.map(c=>`<button data-c="${c[0]}" aria-pressed="${c[0]===cat}">${c[1]}</button>`).join('')}</div>${cat==='body'?'<p class="sub" style="margin-top:8px">달과 행성을 찾습니다. 태양은 눈이 다칠 수 있어 문제로 내지 않습니다.</p>':''}<h3>어느 하늘에서</h3><div class="chips"><button data-w="now" aria-pressed="${when==='now'}">지금 하늘</button><button data-w="night" aria-pressed="${when==='night'}">밤 9시 하늘</button></div><p class="sub" style="margin-top:8px">${isDay()?'지금은 낮입니다. 폰을 움직일 때 해를 직접 보지 마세요.':'이 폰의 위치에서 그 시각에 떠 있는 것만 나옵니다.'}</p><h3>난이도</h3>
+ <div class="chips" id="lv">${[1,2,3].map(i=>`<button data-l="${i}" aria-pressed="${i===lvl}">${LV[i][0]}</button>`).join('')}</div><p class="sub" style="margin-top:8px">${LV[lvl][1]}</p>
+ <h3>이 폰의 정보</h3><dl class="ph"><dt>위치</dt><dd>${esc(loc.n)} (${loc.la.toFixed(1)}°, ${loc.lo.toFixed(1)}°)</dd><dt>시각</dt><dd>${new Date().toLocaleString('ko',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}</dd><dt>움직임·나침반</dt><dd>${sensor?'켜짐':touch&&window.DeviceOrientationEvent?'시작하면 켭니다':'없음 (손가락으로 찾기)'}</dd><dt>진동</dt><dd>${navigator.vibrate&&touch?'가까워지면 울립니다':'지원 안 함'}</dd></dl>
+ <h3>점수</h3><p>힌트 없이 맞히면 100점, 힌트를 한 단계 열 때마다 3점씩 줄어 33단계에서는 1점입니다. 틀리면 힌트가 한 단계 열립니다.</p>
+ <p class="sub">누적 ${rec.total.toLocaleString('ko')}점 · 최고 ${rec.best}점. 찾은 것: ${foundCon()}. 위치와 점수는 이 폰에만 저장됩니다.</p><div class="acts"><button class="pri" data-s="go">시작하기</button></div>`;open('sQuiz')};
+const startQ=()=>{setPlay(0);let o=0;if(when==='night'){const d=new Date;d.setHours(21,0,0,0);o=d-Date.now()}jump(o);const list=makeList(lvl,cat);if(!list.length)return toast('그 시각 이곳에는 낼 문제가 없습니다. 난이도나 하늘 시각을 바꿔 보세요');qz={lv:lvl,cat,list,i:0,score:0,log:[],h:0,done:false};open(null);$('bot').hidden=true;document.body.classList.add('inq');$('card').hidden=false;ask();if(!sensor&&matchMedia('(pointer:coarse)').matches)$('go').onclick();else firstGps()};
+$('bQuiz').onclick=()=>{when=isDay()?'night':'now';startSheet()};$('qsen').onclick=()=>$('go').onclick();$('qx').onclick=endQ;
+$('qs').onclick=e=>{const{l,s:k,c,w}=e.target.dataset;if(c||w){if(c){cat=c;mem.set('quizCat',c)}else when=w;const y=$('sQuiz').scrollTop;startSheet();$('sQuiz').scrollTop=y;return}if(l){const y=$('sQuiz').scrollTop;lvl=+l;mem.set('quizLv',lvl);startSheet();$('sQuiz').scrollTop=y}else if(k==='go'||k==='again')startQ();else if(k==='close')open(null)};
+$('qc').onclick=e=>{const k=e.target.dataset.q;if(k==='ok')answer();else if(k==='h1')addHint(1);else if(k==='h5')addHint(5);else if(k==='skip')finish(false);else if(k==='info')show(qz.o);else if(k==='next'){qz.i++;if(qz.i<qz.list.length)ask();else endQ()}};
+
+/* ===== 옆 메뉴 · 전체 화면 · 가로세로 ===== */
+const menu=v=>{document.body.classList.toggle('open',v);$('tab').setAttribute('aria-expanded',v);$('tab').setAttribute('aria-label',v?'메뉴 닫기':'메뉴 열기');$('tab').firstElementChild.textContent=v?'닫기':'메뉴'};
+$('tab').onclick=()=>menu(!document.body.classList.contains('open'));$('veil').onclick=()=>menu(false);
+$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;menu(false);if(b.dataset.m){cat=b.dataset.m;mem.set('quizCat',cat);$('bQuiz').onclick()}});
+$('bWhen').onclick=()=>$('where').onclick();
+const root=document.documentElement,isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement),goFull=async()=>{const f=root.requestFullscreen||root.webkitRequestFullscreen;if(!f)throw 0;await f.call(root,{navigationUI:'hide'})};
+const alone=()=>navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+$('bFull').onclick=async()=>{try{if(isFull())await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else await goFull()}catch{toast(alone()?'이미 앱처럼 전체 화면으로 열려 있습니다':'이 브라우저는 전체 화면 단추를 지원하지 않습니다. 공유 단추에서 ‘홈 화면에 추가’로 열면 전체 화면이 됩니다',6000)}};
+const fullUI=()=>{const f=isFull();$('bFull').setAttribute('aria-label',f?'전체 화면 끝내기':'전체 화면');$('bFull').querySelector('path').setAttribute('d',f?'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5':'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')};
+document.addEventListener('fullscreenchange',fullUI);document.addEventListener('webkitfullscreenchange',fullUI);
+$('bRot').onclick=async()=>{const to=innerWidth>innerHeight?'portrait':'landscape',ko=to==='landscape'?'가로':'세로';try{if(!screen.orientation?.lock)throw 0;if(!isFull()&&!alone())await goFull();await screen.orientation.lock(to)}catch{toast(matchMedia('(pointer:coarse)').matches?`이 브라우저는 단추로 돌릴 수 없습니다. 폰의 화면 방향 고정을 끄고 ${ko}로 돌려 주세요`:'가로세로 전환은 휴대폰에서 쓸 수 있습니다',6000)}};
+screen.orientation?.addEventListener?.('change',()=>{sm=null});
+const calib=()=>{const o=sel;toast(`실제 ${o.n}을(를) 화면 가운데 표시에 겨눈 채 화면을 한 번 누르세요`,9000);const h=e=>{e.stopPropagation();e.preventDefault();cv.removeEventListener('pointerdown',h,true);const z=altaz(mv(M,o.v))[1],c=altaz(cam[2])[1];yaw=(yaw+z-c)%360;manual=true;toast('방향을 맞췄습니다')};setTimeout(()=>cv.addEventListener('pointerdown',h,true),200)};
+
+/* 화면 */
+const fit=()=>{W=innerWidth;H=innerHeight;dpr=Math.min(2,devicePixelRatio||1);for(const c of[cv,lab]){c.width=W*dpr;c.height=H*dpr}};addEventListener('resize',fit);
+let rT=0,ready=false;
+const readout=()=>{const[a,z]=altaz(cam[2]);let n='';const[ra,de]=(()=>{const v=mv(tr(M),cam[2]);return[(Math.atan2(v[1],v[0])/D+360)%360,Math.asin(Math.max(-1,Math.min(1,v[2])))/D]})();if(sensor){const o=pick(W/2,H/2,26);if(o)n=o.n}if(!n)n=inCon({ra,de})?.n||'';if(Q()){tickQ(z,a);return}if(a<-3&&!opt.under)n='땅';$('read').innerHTML=`<b>${esc(n)}</b>${dir(z)}쪽 · 고도 ${Math.round(a)}°`};
+const frame=t=>{requestAnimationFrame(frame);if(!ready||document.hidden){lastT=t;return}const dt=Math.min(100,t-lastT);lastT=t;if(rate)off+=dt*rate;
+ if(fly){const k=Math.min(1,(t-fly.t)/(calm.matches?1:750)),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;az=(fly.z0+(fly.z1-fly.z0)*e+360)%360;al=fly.a0+(fly.a1-fly.a0)*e;fov=fly.f0*Math.pow(fly.f1/fly.f0,e);if(k>=1)fly=null}
+ else if(!pts.size&&!sensor&&Math.hypot(...vel)>.3){turn(...vel);vel=vel.map(v=>v*.92)}
+ rescale();cam=(sensor&&camSensor())||camOf(az,al);sky();calcBodies();if(sel?.k==='body')sel=bodies.find(b=>b.id===sel.id);drawGL(t);draw2(t);if(t-rT>250){rT=t;readout();stamp()}};
+const getJ=async(u,t)=>{const r=await fetch(u);if(!r.ok)throw Error(u);if(!r.body||!t)return r.json();const rd=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;$('lp').textContent=`별 자료 ${Math.round(n/1024)}KB 받음`}return JSON.parse(await new Blob(ch).text())};
+(async()=>{try{if(!gl)throw Error('webgl');const[a,b,c]=await Promise.all([getJ('stars.json',1),getJ('lines.json'),getJ('stories.json')]);stars=a;ST=c;SV3=a.map(s=>sph(s[0],s[1]));a.forEach((s,i)=>{if(s[5])byHip[s[5]]??=i});
+ cons=b.map(r=>({k:'con',id:r[0],n:r[1],la:r[2],g:r[3],rank:r[4],ra:r[5][0],de:r[5][1],v:sph(...r[5]),L:r[6].map(l=>l.map(p=>sph(...p)))}));
+ dsos=c.dso.map(d=>({k:'dso',id:d[0],n:d[1],la:d[2],ra:d[3],de:d[4],mag:d[5],ly:d[6],ty:d[7],txt:d[8],v:sph(d[3],d[4])}));
+ asts=c.ast.map(d=>{const V=d[3].map(h=>SV3[byHip[h]]),m=norm(V.reduce((p,v)=>p.map((x,i)=>x+v[i]),[0,0,0]));return{k:'ast',id:d[0],n:d[1],la:d[2],H:d[3],txt:d[4],ko:d[5],V,v:m,ra:(Math.atan2(m[1],m[0])/D+360)%360,de:Math.asin(m[2])/D}});
+ fit();glInit();sky();calcBodies();
+ index=[...cons.map(o=>[[o.n,o.la,o.id==='Her'?'허큘리스':'',o.id==='Cyg'?'고니자리':''].filter(Boolean).map(nz),()=>o,0]),...asts.map(o=>[[o.n,o.la].map(nz),()=>o,0]),...PL.map(p=>[[p[1],p[0],p[0]==='Venus'?'샛별':''].filter(Boolean).map(nz),()=>bodies.find(b=>b.id===p[0]),0]),...dsos.map(o=>[[o.n,o.la,o.id].map(nz),()=>o,1]),...stars.map((s,i)=>[[s[8],s[9],s[5]?'hip'+s[5]:''].filter(Boolean).map(nz),()=>starObj(i),2+s[2]]).filter(x=>x[0].length)];
+ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false});cv.addEventListener('webglcontextrestored',()=>{glInit();ready=true});
+ const w=[...cons].filter(c=>c.rank==1).sort((p,q)=>mv(M,q.v)[2]-mv(M,p.v)[2])[0];ready=true;$('load').remove();
+ const ori=conBy('Ori'),e=altaz(mv(M,ori.v));if(e[0]>15){az=e[1];al=e[0]}
+}catch(e){console.error(e);$('load').innerHTML='하늘을 펼치지 못했습니다<small>새로 고쳐도 같으면 다른 브라우저에서 열어 주세요</small>'}})();
+requestAnimationFrame(frame);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
